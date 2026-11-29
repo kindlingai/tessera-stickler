@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.9](https://github.com/kindlingai/tessera-stickler/compare/v0.4.8...v0.4.9) (2026-11-29)
+
+
+### Bug Fixes
+
+* **maps:** let the maps folder hold a README for people ([#19](https://github.com/kindlingai/tessera-stickler/issues/19)) ([69b6f4a](https://github.com/kindlingai/tessera-stickler/commit/69b6f4ac1e5dad36d626e183696cee866c842890))
+* **maps:** split the README comment that lint refused ([#21](https://github.com/kindlingai/tessera-stickler/issues/21)) ([ec6fc28](https://github.com/kindlingai/tessera-stickler/commit/ec6fc28c5278e976b7c5cb2d46bf0eda15d87e74))
+
 ## [0.4.8](https://github.com/kindlingai/tessera-stickler/compare/v0.4.7...v0.4.8) (2026-11-29)
 
 
