@@ -79,6 +79,10 @@ impl Atlas {
         let (mut maps, mut texts, mut faults) = (Vec::new(), BTreeMap::new(), Vec::new());
         let dir = LIMITS.maps_dir.as_str();
         for path in repo.files.iter().filter(|f| f.starts_with(dir)) {
+            // People read the folder's README; maps are for agents.
+            if path[dir.len()..] == *"README.md" {
+                continue;
+            }
             let line = 1;
             if !path.ends_with(".toml") || path[dir.len()..].contains('/') {
                 let message = format!("only {dir}<id>.toml files belong here");
