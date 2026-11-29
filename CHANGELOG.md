@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.7](https://github.com/kindlingai/tessera-stickler/compare/v0.4.6...v0.4.7) (2026-11-29)
+
+
+### Features
+
+* **maps:** check run step env against cli.json and allow profile maps ([#15](https://github.com/kindlingai/tessera-stickler/issues/15)) ([917dfa3](https://github.com/kindlingai/tessera-stickler/commit/917dfa336f85da5ab2970cb49e54c56c0ca7e0e9))
+
 ## [0.4.6](https://github.com/kindlingai/tessera-stickler/compare/v0.4.5...v0.4.6) (2026-11-28)
 
 
