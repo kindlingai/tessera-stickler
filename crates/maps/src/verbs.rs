@@ -1,11 +1,11 @@
-//! Verb relations: the test behind each verb.
+//! Relations: the test behind each verb.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::calls::{top_idents, top_lits};
 use crate::cli;
 use crate::code::{Item, Kind, Repo, glob};
-use crate::map::{Class, Each, Mode, Step, Verb};
+use crate::map::{Class, Each, Mode, Relation, Step};
 use crate::registry::Inventory;
 
 pub(crate) struct Book<'a> {
@@ -182,23 +182,23 @@ impl Book<'_> {
         let (with, at) = (field(&step.with), field(&step.at));
         let shown = field(&step.like);
         let fail = |what: String| Err(format!("`{shown}` {what}"));
-        match (step.verb, scope) {
-            (Verb::Define, Some(s)) if !self.mentions(&s, &with) => {
+        match (step.verb.relation, scope) {
+            (Relation::Mentions, Some(s)) if !self.mentions(&s, &with) => {
                 fail(format!("does not use `{with}`"))
             }
-            (Verb::Register, Some(s)) => self.registers(&s, &with).or_else(fail),
-            (Verb::Implement, Some(s)) if !self.implements(&s, &with) => {
+            (Relation::Registers, Some(s)) => self.registers(&s, &with).or_else(fail),
+            (Relation::Implements, Some(s)) if !self.implements(&s, &with) => {
                 fail(format!("does not implement `{with}`"))
             }
-            (Verb::List, Some(s)) if !self.lists(&at, &s.file) => Err(format!(
+            (Relation::Declares, Some(s)) if !self.lists(&at, &s.file) => Err(format!(
                 "`{at}` does not declare the module in `{}`",
                 s.file
             )),
-            (Verb::Place, Some(s)) if !self.places(&s, &at) => {
+            (Relation::Places, Some(s)) if !self.places(&s, &at) => {
                 fail(format!("names no file under `{at}`"))
             }
-            (Verb::Test, Some(s)) => self.tests(&s, &with, step.via.as_deref()).or_else(fail),
-            (Verb::Run, _) => self.runs(
+            (Relation::Tests, Some(s)) => self.tests(&s, &with, step.via.as_deref()).or_else(fail),
+            (Relation::Runs, _) => self.runs(
                 &field(&step.pkg),
                 step.mode,
                 step.args.as_deref(),

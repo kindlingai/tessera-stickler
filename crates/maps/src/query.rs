@@ -41,6 +41,9 @@ impl Atlas {
     pub fn show(&self, id: &str) -> Result<String, String> {
         let map = self.task(id)?;
         let mut out = format!("{} {}:{}\n", map.id, map.path, map.line);
+        if let Some(about) = &map.about {
+            let _ = writeln!(out, "   {about}");
+        }
         for (n, step) in map.task.steps.iter().enumerate() {
             let s = step.get_ref();
             let mode = s.mode.map(|m| format!(" mode={m:?}")).unwrap_or_default();

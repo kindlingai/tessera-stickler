@@ -26,6 +26,8 @@ fn refuses_false_maps() {
     }
     let atlas = &mut Atlas::open(root).unwrap();
     assert_eq!(faults(atlas, GOOD), Vec::<String>::new());
+    let about = format!("# Adds a thing.\n{GOOD}");
+    assert_eq!(faults(atlas, &about), Vec::<String>::new());
     let context = atlas.context("add-thing").unwrap();
     assert!(context.contains("macro_rules! rule"), "{context}");
     let each =
@@ -33,7 +35,13 @@ fn refuses_false_maps() {
     let cases = [
         ("rule!", "rule_x!", "names no item"),
         ("kernels/src/cast.rs", "kernels/src/lib.rs", "calls neither"),
-        ("[task", "# why\n[task", "`#` comment"),
+        ("[task", "# why\n#\n[task", "past the first line"),
+        ("[task", "#\n[task", "empty `#` comment"),
+        (
+            "\"register\"",
+            "\"declare\"",
+            "verb `declare` is not one of",
+        ),
         (" }]", ", note = \"x\" }]", "unknown field"),
         ("}]\n", "}]\n[task.add-more]\nsteps = []\n", "one task"),
         (

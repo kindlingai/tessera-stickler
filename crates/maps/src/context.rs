@@ -95,6 +95,9 @@ impl Atlas {
             map.path,
             self.digest_of(map)
         );
+        if let Some(about) = &map.about {
+            let _ = writeln!(out, "{about}");
+        }
         for (n, step) in map.task.steps.iter().enumerate() {
             let s = step.get_ref();
             let mode = s.mode.map(|m| format!(" mode={m:?}")).unwrap_or_default();

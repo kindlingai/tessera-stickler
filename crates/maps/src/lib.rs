@@ -25,13 +25,15 @@ use map::{Map, Step};
 use registry::Inventory;
 use verbs::Book;
 
-/// The lint.toml limits maps read.
+/// The lint.toml limits and words maps read.
 #[derive(serde::Deserialize)]
 struct Limits {
     max_name_segments: usize,
     max_map_id_chars: usize,
     max_map_steps: usize,
     maps_dir: String,
+    map_leads: Vec<String>,
+    map_verbs: BTreeMap<String, map::Relation>,
 }
 
 /// The repository this program runs in.
