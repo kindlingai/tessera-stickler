@@ -1,6 +1,6 @@
 //! Verb relations: the test behind each verb.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::calls::{top_idents, top_lits};
 use crate::cli;
@@ -198,7 +198,12 @@ impl Book<'_> {
                 fail(format!("names no file under `{at}`"))
             }
             (Verb::Test, Some(s)) => self.tests(&s, &with, step.via.as_deref()).or_else(fail),
-            (Verb::Run, _) => self.runs(&field(&step.pkg), step.mode, step.args.as_deref()),
+            (Verb::Run, _) => self.runs(
+                &field(&step.pkg),
+                step.mode,
+                step.args.as_deref(),
+                step.env.as_ref(),
+            ),
             _ => Ok(()),
         }
     }
@@ -303,7 +308,13 @@ impl Book<'_> {
         }
     }
 
-    fn runs(&self, pkg: &str, mode: Option<Mode>, args: Option<&[String]>) -> Result<(), String> {
+    fn runs(
+        &self,
+        pkg: &str,
+        mode: Option<Mode>,
+        args: Option<&[String]>,
+        env: Option<&BTreeMap<String, String>>,
+    ) -> Result<(), String> {
         let k = self
             .repo
             .package(pkg)
@@ -317,17 +328,25 @@ impl Book<'_> {
         if !has {
             return Err(format!("`{pkg}` has no target for {mode:?}"));
         }
-        let Some(args) = args else {
+        if args.is_none() && env.is_none() {
             return Ok(());
-        };
+        }
         if mode != Some(Mode::Bin) {
-            return Err("`args` needs `mode = \"bin\"`".into());
+            let field = if args.is_some() { "args" } else { "env" };
+            return Err(format!("`{field}` needs `mode = \"bin\"`"));
         }
         let file = format!("{}{}", k.dir, cli::FILE);
         let text = std::fs::read_to_string(self.repo.root.join(&file))
-            .map_err(|_| format!("`{pkg}` has no `{file}` to check `args` against"))?;
+            .map_err(|_| format!("`{pkg}` has no `{file}` to check `run` against"))?;
         let tree: cli::Command = serde_json::from_str(&text).map_err(|e| format!("{file}: {e}"))?;
-        tree.check(args).map_err(|why| format!("{file}: {why}"))
+        if let Some(args) = args {
+            tree.check(args).map_err(|why| format!("{file}: {why}"))?;
+        }
+        if let Some(env) = env {
+            tree.check_env(env)
+                .map_err(|why| format!("{file}: {why}"))?;
+        }
+        Ok(())
     }
 
     /// Registrants of `of` with no `has`, by key.

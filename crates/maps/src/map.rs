@@ -55,6 +55,8 @@ pub struct Step {
     pub mode: Option<Mode>,
     /// Words for a binary `run`, checked against its `cli.json`.
     pub args: Option<Vec<String>>,
+    /// Environment variables for a binary `run`, checked against `cli.json`.
+    pub env: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Deserialize)]
@@ -80,7 +82,7 @@ impl Verb {
             Verb::Define | Verb::Register | Verb::Implement => (&["with", "like"], &[]),
             Verb::List | Verb::Place => (&["at", "like"], &[]),
             Verb::Test => (&["with", "like"], &["via"]),
-            Verb::Run => (&["pkg", "mode"], &["args"]),
+            Verb::Run => (&["pkg", "mode"], &["args", "env"]),
         }
     }
 
@@ -126,6 +128,9 @@ impl Step {
         if self.args.is_some() {
             set.push("args");
         }
+        if self.env.is_some() {
+            set.push("env");
+        }
         for f in need {
             if !set.contains(f) {
                 return Err(format!("needs `{f}`"));
@@ -157,7 +162,7 @@ fn segment_ok(s: &str) -> bool {
 }
 
 /// Words a task id may begin with. A closed list.
-const LEADS: &[&str] = &["add"];
+const LEADS: &[&str] = &["add", "profile"];
 
 /// Kebab-case, within the lint.toml limits.
 fn id_fault(id: &str) -> Option<String> {
@@ -204,6 +209,13 @@ fn class_ok(value: &str, class: Class) -> bool {
         Class::Path | Class::Glob => value.split('/').all(|p| file_part(p, class == Class::Glob)),
         Class::Package => value.split('-').all(segment_ok),
     }
+}
+
+/// An environment variable name: uppercase letters, digits and underscores.
+fn env_ok(key: &str) -> bool {
+    let mut chars = key.chars();
+    chars.next().is_some_and(|c| c.is_ascii_uppercase())
+        && chars.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
 /// A command-line word: no spaces and no prose punctuation.
@@ -301,6 +313,21 @@ impl Map {
             }
             for arg in s.args.iter().flatten().filter(|a| !arg_ok(a)) {
                 out.push(self.fault(line, format!("{head} arg `{arg}` is not one word")));
+            }
+            if let Some(env) = &s.env {
+                if env.is_empty() {
+                    out.push(self.fault(line, format!("{head} `env` is empty")));
+                }
+                for (k, v) in env {
+                    if !env_ok(k) {
+                        out.push(self.fault(line, format!("{head} env `{k}` is not an env name")));
+                    }
+                    if !arg_ok(v) {
+                        out.push(
+                            self.fault(line, format!("{head} env `{k}` value is not one word")),
+                        );
+                    }
+                }
             }
         }
         for e in each {

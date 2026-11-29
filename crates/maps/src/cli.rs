@@ -23,6 +23,9 @@ pub struct Command {
     pub words: bool,
     #[serde(default)]
     pub commands: BTreeMap<String, Command>,
+    /// Environment variables the binary reads.
+    #[serde(default)]
+    pub env: Vec<String>,
 }
 
 fn placeholder(arg: &str) -> bool {
@@ -83,5 +86,15 @@ impl Command {
             Some(name) => Err(format!("`{name}` needs a value")),
             None => Ok(()),
         }
+    }
+
+    /// Whether every key in `env` is read by this binary.
+    pub fn check_env(&self, env: &BTreeMap<String, String>) -> Result<(), String> {
+        for key in env.keys() {
+            if !self.env.iter().any(|e| e == key) {
+                return Err(format!("the binary reads no env `{key}`"));
+            }
+        }
+        Ok(())
     }
 }

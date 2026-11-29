@@ -129,6 +129,13 @@ impl Atlas {
                     }
                 }
             }
+            if let Some(env) = &s.env {
+                let pairs: Vec<String> = env.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                let _ = writeln!(out, "  env {}", pairs.join(" "));
+            }
+            if let Some(args) = &s.args {
+                let _ = writeln!(out, "  args {}", args.join(" "));
+            }
         }
         for e in &map.task.each {
             let e = e.get_ref();
