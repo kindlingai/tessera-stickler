@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::de::Error;
+use serde::{Deserialize, Deserializer};
 use toml::Spanned;
 
 use crate::{Fault, LIMITS};
@@ -21,17 +22,35 @@ pub struct Task {
     pub each: Vec<Spanned<Each>>,
 }
 
-/// The closed verb list. Each verb's relation lives in `verbs.rs`.
+/// The closed relation list. Tests live in `verbs.rs`.
 #[derive(Deserialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "lowercase")]
-pub enum Verb {
-    Define,
-    Register,
-    Implement,
-    List,
-    Place,
-    Test,
-    Run,
+pub enum Relation {
+    Mentions,
+    Registers,
+    Implements,
+    Declares,
+    Places,
+    Tests,
+    Runs,
+}
+
+/// A lint.toml `map_verbs` word and its relation.
+pub struct Verb {
+    pub word: String,
+    pub relation: Relation,
+}
+
+impl<'de> Deserialize<'de> for Verb {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Verb, D::Error> {
+        let word = String::deserialize(d)?;
+        let Some(&relation) = LIMITS.map_verbs.get(&word) else {
+            let known: Vec<&String> = LIMITS.map_verbs.keys().collect();
+            let why = format!("verb `{word}` is not one of {known:?}");
+            return Err(D::Error::custom(why));
+        };
+        Ok(Verb { word, relation })
+    }
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Debug)]
@@ -75,19 +94,23 @@ pub enum Class {
     Package,
 }
 
-impl Verb {
+impl Relation {
     /// Required fields, then optional ones.
     fn fields(self) -> (&'static [&'static str], &'static [&'static str]) {
         match self {
-            Verb::Define | Verb::Register | Verb::Implement => (&["with", "like"], &[]),
-            Verb::List | Verb::Place => (&["at", "like"], &[]),
-            Verb::Test => (&["with", "like"], &["via"]),
-            Verb::Run => (&["pkg", "mode"], &["args", "env"]),
+            Relation::Mentions | Relation::Registers | Relation::Implements => {
+                (&["with", "like"], &[])
+            }
+            Relation::Declares | Relation::Places => (&["at", "like"], &[]),
+            Relation::Tests => (&["with", "like"], &["via"]),
+            Relation::Runs => (&["pkg", "mode"], &["args", "env"]),
         }
     }
+}
 
-    pub fn name(self) -> String {
-        format!("{self:?}").to_lowercase()
+impl Verb {
+    pub fn name(&self) -> &str {
+        &self.word
     }
 }
 
@@ -98,8 +121,8 @@ impl Step {
             true => Class::Symbol,
             false => Class::Path,
         };
-        let at = match self.verb {
-            Verb::Place => Class::Glob,
+        let at = match self.verb.relation {
+            Relation::Places => Class::Glob,
             _ => Class::Path,
         };
         let fields = [
@@ -120,7 +143,7 @@ impl Step {
     }
 
     fn shape(&self) -> Result<(), String> {
-        let (need, may) = self.verb.fields();
+        let (need, may) = self.verb.relation.fields();
         let mut set: Vec<&str> = self.refs().iter().map(|r| r.0).collect();
         if self.mode.is_some() {
             set.push("mode");
@@ -148,6 +171,8 @@ pub struct Map {
     pub path: String,
     pub id: String,
     pub line: usize,
+    /// The optional `#` line atop the file.
+    pub about: Option<String>,
     pub task: Task,
 }
 
@@ -161,9 +186,6 @@ fn segment_ok(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
 }
 
-/// Words a task id may begin with. A closed list.
-const LEADS: &[&str] = &["add", "profile"];
-
 /// Kebab-case, within the lint.toml limits.
 fn id_fault(id: &str) -> Option<String> {
     let parts: Vec<&str> = id.split('-').collect();
@@ -172,8 +194,9 @@ fn id_fault(id: &str) -> Option<String> {
     if !parts.iter().all(word) {
         return Some(format!("id `{id}` is not kebab-case words"));
     }
-    if !LEADS.contains(&parts[0]) {
-        return Some(format!("id `{id}` does not begin with one of {LEADS:?}"));
+    let leads = &LIMITS.map_leads;
+    if !leads.iter().any(|l| l == parts[0]) {
+        return Some(format!("id `{id}` does not begin with one of {leads:?}"));
     }
     if parts.len() > segments || id.len() > chars {
         return Some(format!(
@@ -236,9 +259,22 @@ fn fault(path: &str, line: usize, message: String) -> Fault {
 
 /// One file's tasks. Format faults go to `out`.
 pub fn read(path: &str, text: &str, out: &mut Vec<Fault>) -> Vec<Map> {
-    if let Some(at) = text.find('#') {
-        let why = "a `#` comment. Maps hold references, not text".into();
-        out.push(fault(path, line_of(text, at), why));
+    let about = text
+        .lines()
+        .next()
+        .and_then(|l| l.strip_prefix('#'))
+        .map(|l| l.trim().to_string());
+    let rest = match about {
+        Some(_) => text.find('\n').map_or(text.len(), |at| at + 1),
+        None => 0,
+    };
+    if about.as_deref() == Some("") {
+        out.push(fault(path, 1, "an empty `#` comment".into()));
+        return Vec::new();
+    }
+    if let Some(at) = text[rest..].find('#') {
+        let why = "a `#` comment past the first line. Maps hold references, not text".into();
+        out.push(fault(path, line_of(text, rest + at), why));
         return Vec::new();
     }
     let stem = path
@@ -268,6 +304,7 @@ pub fn read(path: &str, text: &str, out: &mut Vec<Fault>) -> Vec<Map> {
             path: path.into(),
             id,
             line,
+            about: about.clone(),
             task,
         };
         if map.form(text, out) {
@@ -296,8 +333,14 @@ impl Map {
                 format!("1 to {max} steps, at most {max} invariants"),
             ));
         }
-        if steps.iter().all(|s| s.get_ref().verb == Verb::Run) {
-            out.push(self.fault(self.line, "needs a step other than `run`".into()));
+        if steps
+            .iter()
+            .all(|s| s.get_ref().verb.relation == Relation::Runs)
+        {
+            out.push(self.fault(
+                self.line,
+                "needs a step with a relation other than `runs`".into(),
+            ));
         }
         for (n, step) in steps.iter().enumerate() {
             let line = line_of(text, step.span().start);
