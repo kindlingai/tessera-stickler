@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.8](https://github.com/kindlingai/tessera-stickler/compare/v0.4.7...v0.4.8) (2026-11-29)
+
+
+### Features
+
+* **maps:** read map verbs and id leads from lint.toml ([#17](https://github.com/kindlingai/tessera-stickler/issues/17)) ([56a27d8](https://github.com/kindlingai/tessera-stickler/commit/56a27d896c20d679d2f182a99e4951be65529c2d))
+
 ## [0.4.7](https://github.com/kindlingai/tessera-stickler/compare/v0.4.6...v0.4.7) (2026-11-29)
 
 
