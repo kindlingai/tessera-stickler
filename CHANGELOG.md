@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.10](https://github.com/kindlingai/tessera-stickler/compare/v0.4.9...v0.4.10) (2026-11-30)
+
+
+### Features
+
+* **lint:** add kernel_homes, paths that may hold a file type ([#22](https://github.com/kindlingai/tessera-stickler/issues/22)) ([21dfa19](https://github.com/kindlingai/tessera-stickler/commit/21dfa19a1a55f7bbf136fd72591236503f55bab0))
+
 ## [0.4.9](https://github.com/kindlingai/tessera-stickler/compare/v0.4.8...v0.4.9) (2026-11-29)
 
 
