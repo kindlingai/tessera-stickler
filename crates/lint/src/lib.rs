@@ -55,6 +55,8 @@ pub(crate) struct Limits {
     pub file_types: Vec<String>,
     #[serde(default)]
     pub file_type_exceptions: Vec<files::Exception>,
+    #[serde(default)]
+    pub kernel_homes: Vec<files::Home>,
     pub layers: Vec<Vec<String>>,
     #[serde(default)]
     pub layer_allow: Vec<audit::Allow>,
