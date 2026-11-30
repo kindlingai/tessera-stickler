@@ -80,6 +80,10 @@ file_types = [
 # Files outside `file_types`. Each needs a maintainer's approval and a reason.
 file_type_exceptions = []
 
+# Files that may sit only under some paths, as `file_types` patterns.
+# Each new home needs a maintainer's approval.
+kernel_homes = []
+
 # Rules that report in the findings and do not fail the run.
 warn_rules = ["thin-edge", "placement", "type-copy"]
 

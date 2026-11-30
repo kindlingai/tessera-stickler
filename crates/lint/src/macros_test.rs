@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::LIMITS;
-use crate::files::{Exception, Source, check_crates, check_paths, macro_dir};
+use crate::files::{Exception, Home, Source, check_crates, check_homes, check_paths, macro_dir};
 use crate::macros::{calls, check};
 
 fn source(path: &str, text: &str) -> Source {
@@ -101,8 +101,23 @@ fn found(paths: &[&str], exceptions: &[(&str, &str)], gone: &str) -> Vec<String>
     out.iter().map(|v| v.message.clone()).collect()
 }
 
+/// Paths that break a home for `.cu` files.
+fn homeless(paths: &[&str]) -> Vec<String> {
+    let text = |items: &[&str]| items.iter().map(|s| s.to_string()).collect();
+    let homes = [Home {
+        files: text(&["*.cu"]),
+        dirs: text(&["r/cuda-*", "kit/*"]),
+    }];
+    let paths: Vec<String> = text(paths);
+    let mut out = Vec::new();
+    check_homes(&paths, &homes, &mut out);
+    out.into_iter().map(|v| v.path).collect()
+}
+
 #[test]
 fn file_type_rule() {
+    let kernels = ["r/cuda-a/m.cu", "r/b/m.cu", "kit/g.cu", "r/b/a.rs"];
+    assert_eq!(homeless(&kernels), ["r/b/m.cu"]);
     let tree = ["a/b.rs", ".githooks/pre-commit", "t/ref.py"];
     assert!(found(&tree, &[("t/ref.py", "why")], "").is_empty());
     let bare = found(&tree, &[], "");

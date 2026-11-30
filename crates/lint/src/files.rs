@@ -137,11 +137,42 @@ pub(crate) fn check_paths(
     }
 }
 
+/// Files that may sit only under some directories.
+#[derive(serde::Deserialize)]
+pub(crate) struct Home {
+    /// Patterns for the files, as `file_types` has.
+    pub files: Vec<String>,
+    /// Patterns for the paths that may hold them.
+    pub dirs: Vec<String>,
+}
+
+pub(crate) fn check_homes(paths: &[String], homes: &[Home], out: &mut Vec<Violation>) {
+    for path in paths {
+        for home in homes {
+            let held = home.files.iter().any(|p| matches(p, path));
+            if !held || home.dirs.iter().any(|d| matches(d, path)) {
+                continue;
+            }
+            let dirs = home.dirs.join(", ");
+            out.push(Violation {
+                path: path.clone(),
+                line: 1,
+                rule: "kernel-home",
+                message: format!(
+                    "this file may sit only under {dirs}. A new home needs \
+                     a maintainer's approval in lint.toml `kernel_homes`."
+                ),
+            });
+        }
+    }
+}
+
 pub(crate) fn check_types(root: &Path, out: &mut Vec<Violation>) -> Result<(), String> {
     let exists = |p: &str| root.join(p).exists();
     let paths: Vec<String> = listed(root)?.into_iter().filter(|p| exists(p)).collect();
     let (allowed, exceptions) = (&LIMITS.file_types, &LIMITS.file_type_exceptions);
     check_paths(&paths, allowed, exceptions, exists, out);
+    check_homes(&paths, &LIMITS.kernel_homes, out);
     Ok(())
 }
 
