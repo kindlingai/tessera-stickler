@@ -92,12 +92,53 @@ fn config_line(path: &str) -> usize {
         .map_or(1, |i| i + 1)
 }
 
-fn config_violation(path: &str, message: String) -> Violation {
+fn config_violation(rule: &'static str, path: &str, message: String) -> Violation {
     Violation {
         path: "lint.toml".into(),
         line: config_line(path),
-        rule: "file-type",
+        rule,
         message,
+    }
+}
+
+/// A larger line limit for one file or crate directory.
+#[derive(serde::Deserialize)]
+pub(crate) struct LineLimit {
+    pub path: String,
+    pub max: usize,
+    pub reason: String,
+}
+
+impl LineLimit {
+    /// The rule and measure path this override applies to.
+    fn target(&self) -> (&'static str, String) {
+        match self.path.ends_with('/') {
+            true => ("crate-lines", format!("{}Cargo.toml", self.path)),
+            false => ("file-lines", self.path.clone()),
+        }
+    }
+}
+
+/// The override for `rule` at `path`, or `base`.
+pub(crate) fn line_limit(limits: &[LineLimit], rule: &str, path: &str, base: usize) -> usize {
+    let hit = |l: &&LineLimit| l.target() == (rule, path.to_string());
+    limits.iter().find(hit).map_or(base, |l| l.max)
+}
+
+/// Overrides need a reason and a path the rules read.
+pub(crate) fn check_limits(limits: &[LineLimit], measures: &[Measure], out: &mut Vec<Violation>) {
+    for l in limits {
+        let mut fail = |message| out.push(config_violation("line-limit", &l.path, message));
+        if l.reason.trim().is_empty() {
+            fail(format!("override for {} needs a reason", l.path));
+        }
+        let (rule, path) = l.target();
+        if !measures.iter().any(|m| m.rule == rule && m.path == path) {
+            fail(format!(
+                "override for {} names nothing the rules read",
+                l.path
+            ));
+        }
     }
 }
 
@@ -128,11 +169,11 @@ pub(crate) fn check_paths(
     for e in exceptions {
         if e.reason.trim().is_empty() {
             let message = format!("exception for {} needs a reason", e.path);
-            out.push(config_violation(&e.path, message));
+            out.push(config_violation("file-type", &e.path, message));
         }
         if !exists(&e.path) {
             let message = format!("exception for {} names a file that is gone", e.path);
-            out.push(config_violation(&e.path, message));
+            out.push(config_violation("file-type", &e.path, message));
         }
     }
 }
@@ -288,7 +329,9 @@ pub(crate) fn check_crates(
     for (dir, t) in totals {
         let path = format!("{dir}Cargo.toml");
         let (files, lines, modules) = (t.files, t.lines, t.modules.len());
-        let (budget, max_lines) = (max_files(modules), LIMITS.max_crate_lines);
+        let base = LIMITS.max_crate_lines;
+        let max_lines = line_limit(&LIMITS.line_limits, "crate-lines", &path, base);
+        let budget = max_files(modules);
         if measure(measures, "crate-files", &path, files, budget) {
             out.push(Violation {
                 path: path.clone(),

@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use crate::LIMITS;
-use crate::files::{Exception, Home, Source, check_crates, check_homes, check_paths, macro_dir};
+use crate::files::{Exception, Home, LineLimit, Source, check_crates, check_homes, check_paths};
+use crate::files::{check_limits, line_limit, macro_dir};
 use crate::macros::{calls, check};
 
 fn source(path: &str, text: &str) -> Source {
@@ -154,4 +155,28 @@ fn oversized_wanted() -> (Vec<String>, Vec<String>) {
 #[test]
 fn crate_measures_match_violations() {
     assert_eq!(oversized(), oversized_wanted());
+}
+
+/// Maxes and faults for `a.rs` at 1200 lines.
+fn limit_faults(limits: &[(&str, &str)]) -> Vec<String> {
+    let limit = |&(path, reason): &(&str, &str)| LineLimit {
+        path: path.into(),
+        max: 2000,
+        reason: reason.into(),
+    };
+    let limits: Vec<LineLimit> = limits.iter().map(limit).collect();
+    let mut measures = Vec::new();
+    let max = line_limit(&limits, "file-lines", "a.rs", 1000);
+    crate::measure(&mut measures, "file-lines", "a.rs", 1200, max);
+    let mut out = Vec::new();
+    check_limits(&limits, &measures, &mut out);
+    let maxes = measures.iter().map(|m| m.max.to_string());
+    maxes.chain(out.into_iter().map(|v| v.message)).collect()
+}
+
+#[test]
+fn line_limit_rule() {
+    assert_eq!(limit_faults(&[("a.rs", "why")]), ["2000"]);
+    let faults = limit_faults(&[("a.rs", ""), ("c/", "why")]);
+    assert!(faults[1].contains("needs a reason") && faults[2].contains("names nothing"));
 }
