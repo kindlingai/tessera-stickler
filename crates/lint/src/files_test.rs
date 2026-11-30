@@ -184,7 +184,8 @@ fn line_limit_rule() {
 #[cfg(unix)]
 #[test]
 fn links_skipped() {
-    let dir = std::env::temp_dir().join(format!("stickler-links-{}", std::process::id()));
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/target/scratch"));
+    let dir = dir.join(format!("links-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.cu"), "x").unwrap();
     std::os::unix::fs::symlink("a.cu", dir.join("b.cu")).unwrap();
