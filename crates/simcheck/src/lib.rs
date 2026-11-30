@@ -81,7 +81,8 @@ fn all_windows(root: &Path, s: &Settings) -> Result<Vec<Window>> {
     let mut out = Vec::new();
     for path in listed.lines() {
         let ext = Path::new(path).extension().and_then(|e| e.to_str());
-        if !ext.is_some_and(|e| s.extensions.iter().any(|x| x == e)) {
+        let kept = ext.is_some_and(|e| s.extensions.iter().any(|x| x == e));
+        if !kept || stickler_shape::linked(root, path) {
             continue;
         }
         // Deleted but still in the index.
