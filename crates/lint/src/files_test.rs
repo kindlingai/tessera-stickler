@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use crate::LIMITS;
-use crate::files::{Exception, Home, LineLimit, Source, check_crates, check_homes, check_paths};
-use crate::files::{check_limits, line_limit, macro_dir};
+use crate::files::{Exception, Home, Limit, Source, check_crates, check_homes, check_paths};
+use crate::files::{FILES, LINES, check_limits, macro_dir, raised};
 use crate::macros::{calls, check};
 
 fn source(path: &str, text: &str) -> Source {
@@ -159,17 +159,17 @@ fn crate_measures_match_violations() {
 
 /// Maxes and faults for `a.rs` at 1200 lines.
 fn limit_faults(limits: &[(&str, &str)]) -> Vec<String> {
-    let limit = |&(path, reason): &(&str, &str)| LineLimit {
+    let limit = |&(path, reason): &(&str, &str)| Limit {
         path: path.into(),
         max: 2000,
         reason: reason.into(),
     };
-    let limits: Vec<LineLimit> = limits.iter().map(limit).collect();
+    let limits: Vec<Limit> = limits.iter().map(limit).collect();
     let mut measures = Vec::new();
-    let max = line_limit(&limits, "file-lines", "a.rs", 1000);
+    let max = raised(&limits, LINES, "file-lines", "a.rs", 1000);
     crate::measure(&mut measures, "file-lines", "a.rs", 1200, max);
     let mut out = Vec::new();
-    check_limits(&limits, &measures, &mut out);
+    check_limits(&limits, LINES, &measures, &mut out);
     let maxes = measures.iter().map(|m| m.max.to_string());
     maxes.chain(out.into_iter().map(|v| v.message)).collect()
 }
@@ -179,6 +179,19 @@ fn line_limit_rule() {
     assert_eq!(limit_faults(&[("a.rs", "why")]), ["2000"]);
     let faults = limit_faults(&[("a.rs", ""), ("c/", "why")]);
     assert!(faults[1].contains("needs a reason") && faults[2].contains("names nothing"));
+    let crates = [Limit {
+        path: "c/".into(),
+        max: 40,
+        reason: "why".into(),
+    }];
+    assert_eq!(
+        raised(&crates, FILES, "crate-files", "c/Cargo.toml", 25),
+        40
+    );
+    assert_eq!(
+        raised(&crates, FILES, "crate-files", "d/Cargo.toml", 25),
+        25
+    );
 }
 
 #[cfg(unix)]
