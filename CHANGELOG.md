@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.13](https://github.com/kindlingai/tessera-stickler/compare/v0.4.12...v0.4.13) (2026-11-30)
+
+
+### Features
+
+* **lint:** add file_limits, larger file limits for named crates ([#28](https://github.com/kindlingai/tessera-stickler/issues/28)) ([43ec877](https://github.com/kindlingai/tessera-stickler/commit/43ec877556837510631ae7d0c527a98d796671c4))
+
 ## [0.4.12](https://github.com/kindlingai/tessera-stickler/compare/v0.4.11...v0.4.12) (2026-11-30)
 
 
