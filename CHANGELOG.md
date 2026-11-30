@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.12](https://github.com/kindlingai/tessera-stickler/compare/v0.4.11...v0.4.12) (2026-11-30)
+
+
+### Features
+
+* **lint:** skip files that link to another file in the repo ([#26](https://github.com/kindlingai/tessera-stickler/issues/26)) ([d812281](https://github.com/kindlingai/tessera-stickler/commit/d812281513c3a96e35d758eebda9a02f569b19eb))
+
 ## [0.4.11](https://github.com/kindlingai/tessera-stickler/compare/v0.4.10...v0.4.11) (2026-11-30)
 
 
