@@ -24,6 +24,10 @@ max_crate_lines = 15000
 # Each needs a maintainer's approval and a reason.
 line_limits = []
 
+# Larger `max` source files for one crate directory ending in `/`.
+# Each needs a maintainer's approval and a reason.
+file_limits = []
+
 # Per language in a crate's macros/ directory, outside the crate limits.
 max_macro_files = 5
 min_macro_calls = 2

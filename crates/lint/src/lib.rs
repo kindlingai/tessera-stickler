@@ -58,7 +58,9 @@ pub(crate) struct Limits {
     #[serde(default)]
     pub kernel_homes: Vec<files::Home>,
     #[serde(default)]
-    pub line_limits: Vec<files::LineLimit>,
+    pub line_limits: Vec<files::Limit>,
+    #[serde(default)]
+    pub file_limits: Vec<files::Limit>,
     pub layers: Vec<Vec<String>>,
     #[serde(default)]
     pub layer_allow: Vec<audit::Allow>,
@@ -189,7 +191,8 @@ fn every_rule(root: &std::path::Path) -> Result<(Vec<Violation>, Vec<Measure>, u
     names::check(&dirs, &names, &mut found);
     macros::check(&dirs, &sources, &mut found);
     files::check_crates(&dirs, &sources, &mut found, &mut measures);
-    files::check_limits(&LIMITS.line_limits, &measures, &mut found);
+    files::check_limits(&LIMITS.line_limits, files::LINES, &measures, &mut found);
+    files::check_limits(&LIMITS.file_limits, files::FILES, &measures, &mut found);
     runs::check(&sources, &mut found);
     repo::copies::check(&dirs, &sources, &mut found);
     repo::revisions::check(root, &sources, &mut found);
@@ -241,7 +244,13 @@ fn check_file(
     tests: &mut Vec<share::TestFile>,
 ) {
     let base = LIMITS.max_file_lines;
-    let max = files::line_limit(&LIMITS.line_limits, "file-lines", &src.path, base);
+    let max = files::raised(
+        &LIMITS.line_limits,
+        files::LINES,
+        "file-lines",
+        &src.path,
+        base,
+    );
     if measure(measures, "file-lines", &src.path, src.lines, max) {
         out.push(src.violation(1, "file-lines", format!("{} lines (max {max})", src.lines)));
     }
