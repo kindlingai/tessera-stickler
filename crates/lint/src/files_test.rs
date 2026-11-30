@@ -180,3 +180,16 @@ fn line_limit_rule() {
     let faults = limit_faults(&[("a.rs", ""), ("c/", "why")]);
     assert!(faults[1].contains("needs a reason") && faults[2].contains("names nothing"));
 }
+
+#[cfg(unix)]
+#[test]
+fn links_skipped() {
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/target/scratch"));
+    let dir = dir.join(format!("links-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.cu"), "x").unwrap();
+    std::os::unix::fs::symlink("a.cu", dir.join("b.cu")).unwrap();
+    let got = ["a.cu", "b.cu"].map(|p| stickler_shape::linked(&dir, p));
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(got, [false, true]);
+}

@@ -63,7 +63,7 @@ pub(crate) fn hash_sources(root: &Path) -> Result<Vec<Source>, String> {
 fn read(root: &Path, keep: impl Fn(&str) -> bool) -> Result<Vec<Source>, String> {
     let mut out = Vec::new();
     for path in listed(root)? {
-        if !keep(&path) {
+        if !keep(&path) || stickler_shape::linked(root, &path) {
             continue;
         }
         // Deleted but still in the index.

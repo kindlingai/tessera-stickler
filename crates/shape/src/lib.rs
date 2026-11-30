@@ -36,6 +36,13 @@ pub fn shape(line: &str) -> String {
     out
 }
 
+/// True when `path` links to a file under `root`.
+pub fn linked(root: &std::path::Path, path: &str) -> bool {
+    let full = root.join(path);
+    let inside = |to: std::path::PathBuf| root.canonicalize().is_ok_and(|r| to.starts_with(r));
+    full.is_symlink() && full.canonicalize().is_ok_and(inside)
+}
+
 /// The first line, from 1, of an unresolved merge conflict.
 pub fn conflict(text: &str) -> Option<usize> {
     let marker = |l: &str| l == "<<<<<<<" || l.starts_with("<<<<<<< ");
