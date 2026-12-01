@@ -74,10 +74,16 @@ fn skipped(tool: &str, title: &str, why: String) -> Report {
     }
 }
 
-pub(crate) fn lint(dirs: &Dirs, _: &Changes) -> Result<Report, String> {
+pub(crate) fn lint(dirs: &Dirs, changes: &Changes) -> Result<Report, String> {
     let json = dirs.out.join("lint.json");
     let path = json.to_string_lossy();
-    exec(dirs, "lint", "lint", &["--json", &path], &json)
+    let mut args = vec!["--json", &path];
+    match changes {
+        Changes::Staged => args.push("--staged"),
+        Changes::Range(base, head) => args.extend(["--base", base, "--head", head]),
+        Changes::Message(_) => {}
+    }
+    exec(dirs, "lint", "lint", &args, &json)
 }
 
 /// Paths the changes add or modify.

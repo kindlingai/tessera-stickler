@@ -37,11 +37,88 @@ pub(crate) fn repo_root() -> PathBuf {
     }
 }
 
+/// Whether `path` has an extension the rules read.
+pub(crate) fn is_source(path: &str) -> bool {
+    let ext = Path::new(path).extension().and_then(|e| e.to_str());
+    ext.is_some_and(|e| LIMITS.extensions.iter().any(|x| x == e))
+}
+
 pub fn sources(root: &Path) -> Result<Vec<Source>, String> {
-    read(root, |path| {
-        let ext = Path::new(path).extension().and_then(|e| e.to_str());
-        ext.is_some_and(|e| LIMITS.extensions.iter().any(|x| x == e))
-    })
+    read(root, is_source)
+}
+
+/// Runs `git` with `-z` and splits the NUL output.
+fn git_paths(root: &Path, args: &[&str]) -> Result<Vec<String>, String> {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("git {} failed", args.join(" ")));
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    Ok(text
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(String::from)
+        .collect())
+}
+
+/// Merge base of `base` and `head`, or `base`.
+fn diff_from(root: &Path, base: &str, head: &str) -> String {
+    let out = Command::new("git")
+        .args(["merge-base", base, head])
+        .current_dir(root)
+        .output();
+    match out {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+        _ => base.to_string(),
+    }
+}
+
+/// Paths changed in the index.
+pub(crate) fn staged_paths(root: &Path) -> Result<BTreeSet<String>, String> {
+    let args = ["diff", "-z", "--name-only", "--no-renames", "--cached"];
+    Ok(git_paths(root, &args)?.into_iter().collect())
+}
+
+/// Paths changed from `base` to `head` or the worktree.
+pub(crate) fn changed_paths(
+    root: &Path,
+    base: &str,
+    head: Option<&str>,
+) -> Result<BTreeSet<String>, String> {
+    let from = diff_from(root, base, head.unwrap_or("HEAD"));
+    let mut args = vec!["diff", "-z", "--name-only", "--no-renames", &from];
+    if let Some(h) = head {
+        args.push(h);
+    }
+    let mut paths: BTreeSet<String> = git_paths(root, &args)?.into_iter().collect();
+    if head.is_none() {
+        let untracked = ["ls-files", "-z", "--others", "--exclude-standard"];
+        paths.extend(git_paths(root, &untracked)?);
+    }
+    Ok(paths)
+}
+
+/// Crates holding a touched non-macro source file.
+pub(crate) fn touched_crates<'a>(
+    dirs: &'a [String],
+    touched: &BTreeSet<String>,
+) -> BTreeSet<&'a str> {
+    let mut crates = BTreeSet::new();
+    for path in touched {
+        if !is_source(path) {
+            continue;
+        }
+        if let Some(dir) = owner(dirs, path)
+            && macro_dir(dir, path).is_none()
+        {
+            crates.insert(dir);
+        }
+    }
+    crates
 }
 
 /// `*.ext` matches by extension, `dir/*` by directory.
@@ -310,9 +387,11 @@ fn max_files(modules: usize) -> usize {
 pub(crate) fn check_crates(
     dirs: &[String],
     sources: &[Source],
+    touched: Option<&BTreeSet<String>>,
     out: &mut Vec<Violation>,
     measures: &mut Vec<Measure>,
 ) {
+    let scope = touched.map(|t| touched_crates(dirs, t));
     let mut totals: BTreeMap<&str, Tally> = BTreeMap::new();
     let mut macros: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
     for src in sources {
@@ -361,7 +440,8 @@ pub(crate) fn check_crates(
         let max_lines = raised(&LIMITS.line_limits, LINES, "crate-lines", &path, base);
         let budget = max_files(modules);
         let budget = raised(&LIMITS.file_limits, FILES, "crate-files", &path, budget);
-        if measure(measures, "crate-files", &path, files, budget) {
+        let check = scope.as_ref().is_none_or(|s| s.contains(dir));
+        if measure(measures, "crate-files", &path, files, budget) && check {
             out.push(Violation {
                 path: path.clone(),
                 line: 1,
@@ -371,7 +451,7 @@ pub(crate) fn check_crates(
                 ),
             });
         }
-        if measure(measures, "crate-lines", &path, lines, max_lines) {
+        if measure(measures, "crate-lines", &path, lines, max_lines) && check {
             out.push(Violation {
                 path,
                 line: 1,

@@ -23,11 +23,12 @@ const USAGE: &str =
        stickler fetch
 
 `run` checks lint's comment rules on the changed files, style and simcheck when
-their models are in ~/.cache/tessera/check, and lint over the repository. It runs
-the fastest checks first. With `--staged` it stops at the first failure, and a
-range runs every check. `message` checks a commit message for style. `render`
-reads the JSON each check writes. `tests` writes failed and slow tests from nextest's
-JUnit file as such JSON. `fetch` downloads both models.";
+their models are in ~/.cache/tessera/check, and lint over the repository with
+size limits scoped to the changed files and crates. It runs the fastest checks
+first. With `--staged` it stops at the first failure, and a range runs every
+check. `message` checks a commit message for style. `render` reads the JSON
+each check writes. `tests` writes failed and slow tests from nextest's JUnit
+file as such JSON. `fetch` downloads both models.";
 
 fn root() -> Result<PathBuf, String> {
     let out = Command::new("git")
