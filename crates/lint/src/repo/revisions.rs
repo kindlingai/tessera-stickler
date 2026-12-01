@@ -5,8 +5,8 @@ use std::path::Path;
 use crate::Violation;
 use crate::files::Source;
 
-/// The workflow whose cache keys name model revisions.
-const WORKFLOW: &str = ".github/workflows/ci.yml";
+/// Files whose cache keys name model revisions.
+const FILES: [&str; 2] = [".github/workflows/ci.yml", "action.yml"];
 /// The constant a fetcher pins its revision in.
 const PIN: &str = "const REVISION: &str = \"";
 
@@ -28,30 +28,34 @@ pub fn check(root: &Path, sources: &[Source], out: &mut Vec<Violation>) {
             }
         }
     }
-    let workflow = std::fs::read_to_string(root.join(WORKFLOW)).unwrap_or_default();
-    let mut keyed = Vec::new();
-    for (i, line) in workflow.lines().enumerate() {
-        if !line.trim_start().starts_with("key:") {
+    for file in FILES {
+        let Ok(text) = std::fs::read_to_string(root.join(file)) else {
             continue;
-        }
-        for rev in hashes(line) {
-            keyed.push(rev.to_string());
-            if !pins.iter().any(|(_, _, p)| p == rev) {
-                out.push(Violation {
-                    path: WORKFLOW.into(),
-                    line: i + 1,
-                    rule: "ci-revision",
-                    message: format!(
-                        "cache key revision {rev} differs from every `REVISION` constant"
-                    ),
-                });
+        };
+        let mut keyed = Vec::new();
+        for (i, line) in text.lines().enumerate() {
+            if !line.trim_start().starts_with("key:") {
+                continue;
+            }
+            for rev in hashes(line) {
+                keyed.push(rev.to_string());
+                if !pins.iter().any(|(_, _, p)| p == rev) {
+                    out.push(Violation {
+                        path: file.into(),
+                        line: i + 1,
+                        rule: "ci-revision",
+                        message: format!(
+                            "cache key revision {rev} differs from every `REVISION` constant"
+                        ),
+                    });
+                }
             }
         }
-    }
-    for (src, line, rev) in &pins {
-        if !keyed.contains(rev) {
-            let message = format!("`REVISION` {rev} is in no `{WORKFLOW}` cache key");
-            out.push(src.violation(*line, "ci-revision", message));
+        for (src, line, rev) in &pins {
+            if !keyed.contains(rev) {
+                let message = format!("`REVISION` {rev} is in no `{file}` cache key");
+                out.push(src.violation(*line, "ci-revision", message));
+            }
         }
     }
 }
