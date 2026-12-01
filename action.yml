@@ -156,20 +156,24 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ${{ runner.temp }}/spacy
-        key: spacy-stickler-${{ steps.config.outputs.version }}
-        lookup-only: ${{ github.event_name == 'push' }}
+        key: spacy-en-core-web-sm-8fb6f8155286360bf5486fe399e2738d1df7ded2
+        restore-keys: spacy-stickler-
     # A failed fill on main leaves the next push to try again.
     - id: spacy_fetch
-      if: steps.config.outputs.style == 'true' && steps.spacy.outputs.cache-hit != 'true'
+      if: steps.config.outputs.style == 'true' && steps.spacy.outputs.cache-matched-key == ''
       continue-on-error: true
       shell: sh
       run: stickler style fetch "$RUNNER_TEMP/spacy"
-    - if: steps.config.outputs.style == 'true' && github.event_name == 'push' && steps.spacy_fetch.outcome == 'success'
+    - if: >
+        steps.config.outputs.style == 'true' &&
+        github.event_name == 'push' &&
+        steps.spacy.outputs.cache-hit != 'true' &&
+        steps.spacy_fetch.outcome != 'failure'
       continue-on-error: true
       uses: actions/cache/save@v4
       with:
         path: ${{ runner.temp }}/spacy
-        key: spacy-stickler-${{ steps.config.outputs.version }}
+        key: spacy-en-core-web-sm-8fb6f8155286360bf5486fe399e2738d1df7ded2
     - id: style
       if: steps.config.outputs.style == 'true' && github.event_name == 'pull_request' && steps.spacy_fetch.outcome != 'failure'
       continue-on-error: true
@@ -187,17 +191,21 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ${{ runner.temp }}/eg2-text
-        key: eg2-text-stickler-${{ steps.config.outputs.version }}
+        key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
+        restore-keys: eg2-text-stickler-
     - id: eg2_fetch
-      if: steps.config.outputs.simcheck == 'true' && steps.eg2.outputs.cache-hit != 'true'
+      if: steps.config.outputs.simcheck == 'true' && steps.eg2.outputs.cache-matched-key == ''
       continue-on-error: true
       shell: sh
       run: stickler simcheck fetch "$RUNNER_TEMP/eg2-text"
-    - if: steps.config.outputs.simcheck == 'true' && steps.eg2.outputs.cache-hit != 'true' && steps.eg2_fetch.outcome == 'success'
+    - if: >
+        steps.config.outputs.simcheck == 'true' &&
+        steps.eg2.outputs.cache-hit != 'true' &&
+        steps.eg2_fetch.outcome != 'failure'
       uses: actions/cache/save@v4
       with:
         path: ${{ runner.temp }}/eg2-text
-        key: eg2-text-stickler-${{ steps.config.outputs.version }}
+        key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
     # Embeddings keyed by window text, in shard files. Each run saves a fresh copy.
     - if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure'
       uses: actions/cache/restore@v4

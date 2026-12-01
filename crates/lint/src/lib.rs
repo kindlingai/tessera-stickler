@@ -253,7 +253,7 @@ impl Needs {
         let readme = set
             .iter()
             .any(|p| p == "README.md" || p.ends_with("/README.md"));
-        let workflow = set.contains(".github/workflows/ci.yml");
+        let workflow = set.contains(".github/workflows/ci.yml") || set.contains("action.yml");
         let dir = LIMITS.maps_dir.as_str();
         let map = !dir.is_empty() && set.iter().any(|p| p.starts_with(dir));
         let hash = set.iter().any(|p| files::is_hash_source(p));
