@@ -1,6 +1,6 @@
 //! Functions and expressions with the same body in many places.
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
@@ -67,7 +67,6 @@ impl<'ast> Visit<'ast> for Count {
 
 struct Func {
     path: String,
-    stmts: usize,
     line: usize,
     name: String,
     skeleton: Vec<String>,
@@ -78,13 +77,15 @@ fn skipped(attrs: &[Attribute]) -> bool {
 }
 
 fn push(found: &mut Vec<Func>, path: &str, sig: &syn::Signature, body: &syn::Block) {
-    let mut skel = Vec::new();
-    skeleton(body.to_token_stream(), &mut skel);
     let mut count = Count(0);
     count.visit_block(body);
+    if count.0 < LIMITS.min_repeat_statements {
+        return;
+    }
+    let mut skel = Vec::new();
+    skeleton(body.to_token_stream(), &mut skel);
     found.push(Func {
         path: path.to_string(),
-        stmts: count.0,
         line: sig.ident.span().start().line,
         name: sig.ident.to_string(),
         skeleton: skel,
@@ -116,15 +117,13 @@ fn collect(path: &str, items: &[Item], found: &mut Vec<Func>) {
 pub fn check(sources: &[Source], out: &mut Vec<Violation>) {
     let mut found = Vec::new();
     for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
-        if let Ok(file) = syn::parse_file(&src.text) {
+        if let Some(file) = src.ast() {
             collect(&src.path, &file.items, &mut found);
         }
     }
-    let mut groups: BTreeMap<&[String], Vec<&Func>> = BTreeMap::new();
+    let mut groups: HashMap<&[String], Vec<&Func>> = HashMap::new();
     for f in &found {
-        if f.stmts >= LIMITS.min_repeat_statements {
-            groups.entry(&f.skeleton).or_default().push(f);
-        }
+        groups.entry(&f.skeleton).or_default().push(f);
     }
     let copied =
         |fns: &Vec<&Func>| spec_places(&LIMITS.spec_paths, fns.iter().map(|f| f.path.as_str())) > 1;
@@ -214,17 +213,17 @@ pub(crate) fn exprs(sources: &[Source], limits: &Exprs, out: &mut Vec<Violation>
         .iter()
         .filter(|s| s.path.ends_with(".rs") && !is_test_file(&s.path))
     {
-        if let Ok(file) = syn::parse_file(&src.text) {
+        if let Some(file) = src.ast() {
             let mut walk = Walk {
                 path: &src.path,
                 limits,
                 found: Vec::new(),
             };
-            walk.visit_file(&file);
+            walk.visit_file(file);
             found.extend(walk.found);
         }
     }
-    let mut groups: BTreeMap<&[String], Vec<&Found>> = BTreeMap::new();
+    let mut groups: HashMap<&[String], Vec<&Found>> = HashMap::new();
     for f in &found {
         groups.entry(&f.skeleton).or_default().push(f);
     }

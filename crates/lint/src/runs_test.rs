@@ -1,13 +1,10 @@
+use std::collections::BTreeSet;
+
 use crate::files::Source;
 use crate::runs::check;
 
 fn source(path: &str, text: String) -> Source {
-    let lines = text.lines().count();
-    Source {
-        path: path.into(),
-        text,
-        lines,
-    }
+    Source::new(path, text)
 }
 
 /// Violations over `len` lines of `line(i, n)` per path.
@@ -18,7 +15,7 @@ fn hits_of(len: usize, paths: &[&str], line: impl Fn(usize, usize) -> String) ->
         .map(|(n, p)| source(p, (0..len).map(|i| line(i, n) + "\n").collect()))
         .collect();
     let mut out = Vec::new();
-    check(&srcs, &mut out);
+    check(&srcs, None, &mut out);
     out.len()
 }
 
@@ -36,6 +33,15 @@ fn copies_per_type() {
     assert_eq!(hits(&["a.rs", "b.rs", "c.rs"], call), 0);
     assert_eq!(hits(&["a.rs", "b.rs", "c.rs", "d.rs"], call), 1);
     assert_eq!(hits(&["a.rs", "b.rs", "c.rs", "d.cu"], call), 0);
+    let srcs: Vec<Source> = ["a.rs", "b.rs", "c.rs", "d.rs"]
+        .iter()
+        .enumerate()
+        .map(|(n, p)| source(p, (0..11).map(|i| call(i, n) + "\n").collect()))
+        .collect();
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    check(&srcs, Some(&BTreeSet::from(["other.rs".into()])), &mut a);
+    check(&srcs, Some(&BTreeSet::from(["d.rs".into()])), &mut b);
+    assert_eq!((a.len(), b.len()), (0, 1));
 }
 
 #[test]

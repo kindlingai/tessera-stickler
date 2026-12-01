@@ -2,14 +2,7 @@ use super::repeats::{Exprs, check, exprs};
 use crate::files::{Source, spec_places};
 
 fn flagged(files: &[(&str, &str)]) -> Vec<String> {
-    let sources: Vec<Source> = files
-        .iter()
-        .map(|(path, text)| Source {
-            path: (*path).into(),
-            text: (*text).into(),
-            lines: text.lines().count(),
-        })
-        .collect();
+    let sources: Vec<Source> = files.iter().map(|(p, t)| Source::new(*p, *t)).collect();
     let mut out = Vec::new();
     check(&sources, &mut out);
     let limits = Exprs {

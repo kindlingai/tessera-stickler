@@ -40,11 +40,7 @@ fn run(files: &[(&str, &str)]) -> Vec<(&'static str, String)> {
     let sources: Vec<Source> = files
         .iter()
         .chain([&big])
-        .map(|(p, t)| Source {
-            path: (*p).into(),
-            text: (*t).into(),
-            lines: t.lines().count(),
-        })
+        .map(|(p, t)| Source::new(*p, *t))
         .collect();
     let thin = Thin {
         dirs: vec!["e/".into()],

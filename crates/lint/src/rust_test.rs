@@ -5,11 +5,7 @@ use crate::rust::{check, is_test_file, test_lines};
 use crate::{Violation, kernel, names};
 
 fn source(path: &str, text: &str) -> Source {
-    Source {
-        path: path.into(),
-        text: text.into(),
-        lines: text.lines().count(),
-    }
+    Source::new(path, text)
 }
 
 fn rules_scoped(path: &str, text: &str, touched: Option<&[&str]>) -> Vec<&'static str> {

@@ -163,26 +163,33 @@ pub fn check(
     names: &mut Vec<Name>,
     tests: &mut Vec<TestFile>,
 ) {
-    let file = match syn::parse_file(&src.text) {
+    let file = match src.parse() {
         Ok(f) => f,
-        Err(e) => {
-            let line = e.span().start().line;
-            out.push(src.violation(line, "parse", e.to_string()));
+        Err((line, msg)) => {
+            if touched.is_none_or(|t| t.contains(&src.path)) {
+                out.push(src.violation(line, "parse", msg.to_string()));
+            }
             return;
         }
     };
-    Names { src, found: names }.visit_file(&file);
-    let mut mods = PathMods::default();
-    mods.visit_file(&file);
-    for line in mods.0 {
-        let message = "`#[path]` mod: move shared code into a library crate".into();
-        out.push(src.violation(line, "path-attr", message));
+    Names { src, found: names }.visit_file(file);
+    let check_file = touched.is_none_or(|t| t.contains(&src.path));
+    if check_file {
+        let mut mods = PathMods::default();
+        mods.visit_file(file);
+        for line in mods.0 {
+            let message = "`#[path]` mod: move shared code into a library crate".into();
+            out.push(src.violation(line, "path-attr", message));
+        }
     }
     if is_test_file(&src.path) {
         tests.push(TestFile {
             path: src.path.clone(),
             lines: test_fns(&file.items),
         });
+        return;
+    }
+    if !check_file {
         return;
     }
     let whole = file.attrs.iter().any(is_test);
@@ -192,7 +199,7 @@ pub fn check(
         test_lines(&file.items)
     };
     let max = LIMITS.max_test_percent;
-    if n * 100 > src.lines * max && touched.is_none_or(|t| t.contains(&src.path)) {
+    if n * 100 > src.lines * max {
         let message = format!(
             "{n} of {} lines are tests (max {max}%): move them to a *_test.rs file",
             src.lines

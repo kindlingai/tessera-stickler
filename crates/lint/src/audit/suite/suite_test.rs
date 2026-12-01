@@ -15,18 +15,14 @@ fn pkg(name: &str, dir: &str) -> Pkg {
 
 /// Messages for one test file, in crates `a` and `b-c`.
 fn flagged(path: &str, text: &str) -> Vec<String> {
-    let src = Source {
-        path: path.into(),
-        text: text.into(),
-        lines: text.lines().count(),
-    };
+    let src = Source::new(path, text);
     let mut out = Vec::new();
     let pkgs = [
         pkg("a", "x/a/"),
         pkg("b-c", "x/b/"),
         pkg("cal", "tools/calibrate/"),
     ];
-    check(&pkgs, &[src], &mut out);
+    check(&pkgs, &[src], None, &mut out);
     out.into_iter().map(|v| v.message).collect()
 }
 
@@ -65,17 +61,12 @@ fn helpers_and_modules_pass() {
 fn folders_share_names() {
     let text = format!("use super::x;\n{TEST}");
     assert_eq!(flagged("x/a/tests/m/t.rs", &text).len(), 1);
-    let one = |path: &str, text: &str| Source {
-        path: path.into(),
-        text: text.into(),
-        lines: 1,
-    };
     let files = [
-        one("x/a/tests/m/mod.rs", "use a::run;\n"),
-        one("x/a/tests/m/t.rs", &text),
+        Source::new("x/a/tests/m/mod.rs", "use a::run;\n"),
+        Source::new("x/a/tests/m/t.rs", text),
     ];
     let mut out = Vec::new();
-    check(&[pkg("a", "x/a/")], &files, &mut out);
+    check(&[pkg("a", "x/a/")], &files, None, &mut out);
     assert!(out.is_empty());
 }
 

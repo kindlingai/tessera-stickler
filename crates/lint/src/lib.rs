@@ -77,6 +77,8 @@ pub(crate) struct Limits {
     pub kernel_text: text::Config,
     #[serde(default)]
     pub spec_paths: Vec<String>,
+    #[serde(default)]
+    pub maps_dir: String,
     pub publish_groups: bool,
 }
 
@@ -214,50 +216,138 @@ fn comment_rules(
     Ok((found, sources.len()))
 }
 
-fn every_rule(
-    root: &std::path::Path,
-    touched: Option<&BTreeSet<String>>,
-) -> Result<(Vec<Violation>, Vec<Measure>, usize), String> {
-    let sources = files::sources(root)?;
-    let dirs = files::crate_dirs(root)?;
-    let (mut found, mut names, mut tests) = (Vec::new(), Vec::new(), Vec::new());
-    let mut measures = Vec::new();
-    for src in &sources {
-        match stickler_shape::conflict(&src.text) {
-            Some(line) => found.push(src.violation(line, "conflict", CONFLICT.into())),
-            None => check_file(
-                src,
-                touched,
-                &mut found,
-                &mut measures,
-                &mut names,
-                &mut tests,
-            ),
+/// Which rule groups a touched-file set can affect.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Needs {
+    pub full: bool,
+    pub sources: bool,
+    pub manifests: bool,
+    pub hash: bool,
+    pub readme: bool,
+    pub revisions: bool,
+    pub maps: bool,
+}
+
+impl Needs {
+    fn all() -> Self {
+        Self {
+            full: true,
+            sources: true,
+            manifests: true,
+            hash: true,
+            readme: true,
+            revisions: true,
+            maps: true,
         }
     }
-    share::check(&dirs, &sources, &tests, touched, &mut found);
-    names::check(&dirs, &names, &mut found);
-    macros::check(&dirs, &sources, &mut found);
-    files::check_crates(&dirs, &sources, touched, &mut found, &mut measures);
-    files::check_limits(&LIMITS.line_limits, files::LINES, &measures, &mut found);
-    files::check_limits(&LIMITS.file_limits, files::FILES, &measures, &mut found);
-    runs::check(&sources, &mut found);
-    repo::copies::check(&dirs, &sources, &mut found);
-    repo::revisions::check(root, &sources, &mut found);
-    files::check_types(root, &mut found)?;
-    for src in &files::hash_sources(root)? {
-        comments::check_hash(src, &mut found);
+
+    pub(crate) fn for_scope(touched: Option<&BTreeSet<String>>) -> Self {
+        let Some(set) = touched else {
+            return Self::all();
+        };
+        if set.contains("lint.toml") {
+            return Self::all();
+        }
+        let source = set.iter().any(|p| files::is_source(p));
+        let manifest = set.iter().any(|p| files::is_manifest(p));
+        let readme = set
+            .iter()
+            .any(|p| p == "README.md" || p.ends_with("/README.md"));
+        let workflow = set.contains(".github/workflows/ci.yml");
+        let dir = LIMITS.maps_dir.as_str();
+        let map = !dir.is_empty() && set.iter().any(|p| p.starts_with(dir));
+        let hash = set.iter().any(|p| files::is_hash_source(p));
+        Self {
+            full: false,
+            sources: source || manifest,
+            manifests: manifest,
+            hash,
+            readme: readme || manifest,
+            revisions: workflow || source,
+            maps: map || source || manifest,
+        }
     }
-    readme::check(root, &dirs, &mut found)?;
+}
+
+fn check_maps(root: &std::path::Path, out: &mut Vec<Violation>) -> Result<(), String> {
     for f in stickler_maps::check(root)? {
-        found.push(Violation {
+        out.push(Violation {
             path: f.path,
             line: f.line,
             rule: "map",
             message: f.message,
         });
     }
-    audit::check(root, &dirs, &sources, &mut found)?;
+    Ok(())
+}
+
+fn every_rule(
+    root: &std::path::Path,
+    touched: Option<&BTreeSet<String>>,
+) -> Result<(Vec<Violation>, Vec<Measure>, usize), String> {
+    let needs = Needs::for_scope(touched);
+    let scope = (!needs.full).then_some(touched).flatten();
+    let mut found = Vec::new();
+    let mut measures = Vec::new();
+    files::check_types(root, &mut found)?;
+    if needs.hash {
+        for src in &files::hash_sources_in(root, scope)? {
+            comments::check_hash(src, &mut found);
+        }
+    }
+    if !needs.sources {
+        if needs.readme {
+            readme::check(root, &files::crate_dirs(root)?, &mut found)?;
+        }
+        if needs.revisions {
+            repo::revisions::check(root, &files::sources(root)?, &mut found);
+        }
+        if needs.maps {
+            check_maps(root, &mut found)?;
+        }
+        return Ok((found, measures, touched.map_or(0, BTreeSet::len)));
+    }
+    let sources = files::sources(root)?;
+    let dirs = files::crate_dirs(root)?;
+    let crates = scope.map(|t| files::affected_crates(&dirs, t));
+    let (mut names, mut tests) = (Vec::new(), Vec::new());
+    for src in &sources {
+        let in_file = scope.is_none_or(|t| t.contains(&src.path));
+        let in_crate = crates
+            .as_ref()
+            .is_none_or(|c| files::owner(&dirs, &src.path).is_some_and(|d| c.contains(d)));
+        if in_file && let Some(line) = stickler_shape::conflict(&src.text) {
+            found.push(src.violation(line, "conflict", CONFLICT.into()));
+            continue;
+        }
+        check_file(
+            src,
+            scope,
+            in_crate,
+            &mut found,
+            &mut measures,
+            &mut names,
+            &mut tests,
+        );
+    }
+    share::check(&dirs, &sources, &tests, scope, &mut found);
+    names::check(&dirs, &names, &mut found);
+    macros::check(&dirs, &sources, crates.as_ref(), &mut found);
+    files::check_crates(&dirs, &sources, scope, &mut found, &mut measures);
+    files::check_limits(&LIMITS.line_limits, files::LINES, &measures, &mut found);
+    files::check_limits(&LIMITS.file_limits, files::FILES, &measures, &mut found);
+    runs::check(&sources, scope, &mut found);
+    repo::copies::check(&dirs, &sources, &mut found);
+    if needs.revisions {
+        repo::revisions::check(root, &sources, &mut found);
+    }
+    if needs.readme {
+        readme::check(root, &dirs, &mut found)?;
+    }
+    if needs.maps {
+        check_maps(root, &mut found)?;
+    }
+    audit::check(root, &dirs, &sources, scope, needs.manifests, &mut found)?;
     Ok((found, measures, sources.len()))
 }
 
@@ -287,6 +377,7 @@ fn report(found: &[Violation], measures: Vec<Measure>) -> stickler_findings::Rep
 pub(crate) fn check_file(
     src: &files::Source,
     touched: Option<&BTreeSet<String>>,
+    in_crate: bool,
     out: &mut Vec<Violation>,
     measures: &mut Vec<Measure>,
     names: &mut Vec<names::Name>,
@@ -300,16 +391,22 @@ pub(crate) fn check_file(
         &src.path,
         base,
     );
-    if measure(measures, "file-lines", &src.path, src.lines, max)
-        && touched.is_none_or(|t| t.contains(&src.path))
-    {
+    let in_file = touched.is_none_or(|t| t.contains(&src.path));
+    if measure(measures, "file-lines", &src.path, src.lines, max) && in_file {
         out.push(src.violation(1, "file-lines", format!("{} lines (max {max})", src.lines)));
     }
+    if !in_file && !in_crate {
+        return;
+    }
     let is_rust = src.path.ends_with(".rs");
-    comments::check(src, is_rust, out);
+    if in_file {
+        comments::check(src, is_rust, out);
+    }
     if is_rust {
         rust::check(src, touched, out, names, tests);
-        text::check(src, &LIMITS.kernel_text, out);
+        if in_file {
+            text::check(src, &LIMITS.kernel_text, out);
+        }
     } else {
         kernel::check(src, names);
     }

@@ -2,11 +2,7 @@ use crate::files::Source;
 use crate::text::{Config, check};
 
 fn lines(path: &str, text: &str) -> Vec<usize> {
-    let src = Source {
-        path: path.into(),
-        text: text.into(),
-        lines: text.lines().count(),
-    };
+    let src = Source::new(path, text);
     let rule = Config {
         tokens: vec!["f_fn".into(), "f_const(".into(), "{{\\n".into()],
         allow: vec!["engine/plan/codegen/src/dialect.rs".into()],

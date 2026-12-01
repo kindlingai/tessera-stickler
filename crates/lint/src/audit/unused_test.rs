@@ -2,11 +2,7 @@ use super::unused::check;
 use crate::files::Source;
 
 fn src(path: &str, text: &str) -> Source {
-    Source {
-        path: path.into(),
-        text: text.into(),
-        lines: text.lines().count(),
-    }
+    Source::new(path, text)
 }
 
 /// Names flagged, with crates `a/` and `b/`.

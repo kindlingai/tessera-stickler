@@ -67,11 +67,11 @@ fn allowed(ids: &[String]) -> bool {
 pub fn check(dirs: &[String], sources: &[Source], out: &mut Vec<Violation>) {
     let mut groups = Groups::new();
     for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
-        let Ok(file) = syn::parse_file(&src.text) else {
+        let Some(file) = src.ast() else {
             continue;
         };
         let mut defs = Defs::default();
-        defs.visit_file(&file);
+        defs.visit_file(file);
         for def in defs.0 {
             let key = (def.kind, def.members.clone());
             groups.entry(key).or_default().push((src, def));

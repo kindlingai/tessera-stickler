@@ -4,11 +4,7 @@ use crate::files::Source;
 use crate::share::{TestFile, check};
 
 fn src(path: &str, lines: usize) -> Source {
-    Source {
-        path: path.into(),
-        text: String::new(),
-        lines,
-    }
+    Source::with_lines(path, lines)
 }
 
 /// Rules broken when `test` has `lines` test lines.

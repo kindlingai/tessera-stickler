@@ -110,7 +110,10 @@ pub fn check(pkgs: &[Pkg], files: &[File], out: &mut Vec<Violation>) {
             .iter()
             .filter(|f| f.pkg.name == p.name && !f.code.is_empty() && !is_target(f.rel))
         {
-            let Ok(file) = syn::parse_file(&f.src.text) else {
+            if !f.src.text.contains("pub use") {
+                continue;
+            }
+            let Some(file) = f.src.ast() else {
                 continue;
             };
             let mut found = Vec::new();
