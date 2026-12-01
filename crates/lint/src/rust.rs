@@ -1,5 +1,6 @@
 //! Rust function names and the share of inline tests.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use proc_macro2::{TokenStream, TokenTree};
@@ -157,6 +158,7 @@ pub(crate) fn is_test_file(path: &str) -> bool {
 
 pub fn check(
     src: &Source,
+    touched: Option<&BTreeSet<String>>,
     out: &mut Vec<Violation>,
     names: &mut Vec<Name>,
     tests: &mut Vec<TestFile>,
@@ -190,7 +192,7 @@ pub fn check(
         test_lines(&file.items)
     };
     let max = LIMITS.max_test_percent;
-    if n * 100 > src.lines * max {
+    if n * 100 > src.lines * max && touched.is_none_or(|t| t.contains(&src.path)) {
         let message = format!(
             "{n} of {} lines are tests (max {max}%): move them to a *_test.rs file",
             src.lines

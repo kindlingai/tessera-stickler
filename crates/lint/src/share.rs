@@ -1,9 +1,9 @@
 //! Limits `#[test]` lines against the code they test.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::files::{Source, owner};
+use crate::files::{Source, is_source, owner};
 use crate::rust::is_test_file;
 use crate::{LIMITS, Violation};
 
@@ -37,25 +37,51 @@ fn message(tests: usize, code: usize, what: &str) -> String {
 }
 
 /// Unpaired test files count against their crate's other code.
-pub fn check(dirs: &[String], sources: &[Source], tests: &[TestFile], out: &mut Vec<Violation>) {
-    let mut pooled: BTreeMap<&str, usize> = BTreeMap::new();
+pub fn check(
+    dirs: &[String],
+    sources: &[Source],
+    tests: &[TestFile],
+    touched: Option<&BTreeSet<String>>,
+    out: &mut Vec<Violation>,
+) {
+    let mut pooled: BTreeMap<&str, (usize, bool)> = BTreeMap::new();
     for t in tests {
         match module_of(&t.path, sources) {
-            Some(m) if over(t.lines, m.lines) => out.push(Violation {
-                path: t.path.clone(),
-                line: 1,
-                rule: "test-share",
-                message: message(t.lines, m.lines, &m.path),
-            }),
-            Some(_) => {}
+            Some(m) => {
+                let hit = touched.is_none_or(|s| s.contains(&t.path) || s.contains(&m.path));
+                if over(t.lines, m.lines) && hit {
+                    out.push(Violation {
+                        path: t.path.clone(),
+                        line: 1,
+                        rule: "test-share",
+                        message: message(t.lines, m.lines, &m.path),
+                    });
+                }
+            }
             None => {
                 if let Some(dir) = owner(dirs, &t.path) {
-                    *pooled.entry(dir).or_default() += t.lines;
+                    let entry = pooled.entry(dir).or_default();
+                    entry.0 += t.lines;
+                    if touched.is_some_and(|s| s.contains(&t.path)) {
+                        entry.1 = true;
+                    }
                 }
             }
         }
     }
-    for (dir, lines) in pooled {
+    let touched_code: Option<BTreeSet<&str>> = touched.map(|set| {
+        set.iter()
+            .filter(|p| is_source(p) && !is_test_file(p))
+            .filter_map(|p| owner(dirs, p))
+            .collect()
+    });
+    for (dir, (lines, test_hit)) in pooled {
+        let hit = touched_code
+            .as_ref()
+            .is_none_or(|c| test_hit || c.contains(dir));
+        if !hit {
+            continue;
+        }
         let code = sources
             .iter()
             .filter(|s| owner(dirs, &s.path) == Some(dir) && !is_test_file(&s.path))
