@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::files::Source;
 use crate::rust::{check, is_test_file, test_lines};
 use crate::{Violation, kernel, names};
@@ -10,16 +12,22 @@ fn source(path: &str, text: &str) -> Source {
     }
 }
 
-fn rules(path: &str, text: &str) -> Vec<&'static str> {
+fn rules_scoped(path: &str, text: &str, touched: Option<&[&str]>) -> Vec<&'static str> {
     let (mut out, mut found): (Vec<Violation>, _) = (Vec::new(), Vec::new());
+    let set: Option<BTreeSet<String>> =
+        touched.map(|t| t.iter().map(|p| (*p).to_string()).collect());
     let src = source(path, text);
     if path.ends_with(".rs") {
-        check(&src, &mut out, &mut found, &mut Vec::new());
+        check(&src, set.as_ref(), &mut out, &mut found, &mut Vec::new());
     } else {
         kernel::check(&src, &mut found);
     }
     names::check(&[], &found, &mut out);
     out.iter().map(|v| v.rule).collect()
+}
+
+fn rules(path: &str, text: &str) -> Vec<&'static str> {
+    rules_scoped(path, text, None)
 }
 
 #[test]
@@ -59,6 +67,11 @@ fn inline_tests_fail() {
     text.push_str("#[test]\nfn t() {}\n");
     assert_eq!(rules("a.rs", &text), ["inline-tests"]);
     assert!(rules("a_test.rs", &text).is_empty());
+    assert!(rules_scoped("a.rs", &text, Some(&["b.rs"])).is_empty());
+    assert_eq!(
+        rules_scoped("a.rs", &text, Some(&["a.rs"])),
+        ["inline-tests"]
+    );
 }
 
 #[test]

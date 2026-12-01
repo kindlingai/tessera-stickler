@@ -235,7 +235,7 @@ fn every_rule(
             ),
         }
     }
-    share::check(&dirs, &sources, &tests, &mut found);
+    share::check(&dirs, &sources, &tests, touched, &mut found);
     names::check(&dirs, &names, &mut found);
     macros::check(&dirs, &sources, &mut found);
     files::check_crates(&dirs, &sources, touched, &mut found, &mut measures);
@@ -308,7 +308,7 @@ pub(crate) fn check_file(
     let is_rust = src.path.ends_with(".rs");
     comments::check(src, is_rust, out);
     if is_rust {
-        rust::check(src, out, names, tests);
+        rust::check(src, touched, out, names, tests);
         text::check(src, &LIMITS.kernel_text, out);
     } else {
         kernel::check(src, names);
