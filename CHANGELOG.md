@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.17](https://github.com/kindlingai/tessera-stickler/compare/v0.4.16...v0.4.17) (2026-12-01)
+
+
+### Performance
+
+* **lint:** skip unaffected rules for touched diffs and cache Rust parses ([#39](https://github.com/kindlingai/tessera-stickler/issues/39)) ([5831f59](https://github.com/kindlingai/tessera-stickler/commit/5831f59894e598d6a3017c0b62620d85c45c9cc1))
+
 ## [0.4.16](https://github.com/kindlingai/tessera-stickler/compare/v0.4.15...v0.4.16) (2026-12-01)
 
 
