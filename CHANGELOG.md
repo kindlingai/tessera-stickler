@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.15](https://github.com/kindlingai/tessera-stickler/compare/v0.4.14...v0.4.15) (2026-12-01)
+
+
+### Features
+
+* add composite GitHub Action for stickler checks ([#32](https://github.com/kindlingai/tessera-stickler/issues/32)) ([d1427bf](https://github.com/kindlingai/tessera-stickler/commit/d1427bfa59f6e6bc96660e8e127b44c07ffdf157))
+
 ## [0.4.14](https://github.com/kindlingai/tessera-stickler/compare/v0.4.13...v0.4.14) (2026-12-01)
 
 
