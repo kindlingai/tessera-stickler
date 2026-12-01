@@ -30,6 +30,7 @@ mod share_test;
 #[cfg(test)]
 mod text_test;
 
+use std::collections::BTreeSet;
 use std::process::ExitCode;
 
 use stickler_findings::Measure;
@@ -119,27 +120,64 @@ pub fn main(args: &[&str]) -> ExitCode {
     stickler_findings::main_of("stickler lint", run, args)
 }
 
-/// `[comments] [--json <file>] [<path>...]`, or `tables`.
+const USAGE: &str = "usage: stickler lint [--json <file>] [--staged | --base <rev> [--head <rev>]]
+       stickler lint comments [--json <file>] [<path>...]
+       stickler lint tables";
+
+/// Size-rule scope for a full lint run.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Scope<'a> {
+    All,
+    Staged,
+    Base(&'a str, Option<&'a str>),
+}
+
+/// Parses `--json`, `--staged`, `--base` and `--head`.
+pub(crate) fn parse_args<'a>(args: &[&'a str]) -> Result<(Option<&'a str>, Scope<'a>), String> {
+    let (mut json, mut staged, mut base, mut head) = (None, false, None, None);
+    let mut it = args.iter();
+    while let Some(&arg) = it.next() {
+        match arg {
+            "--json" => json = Some(*it.next().ok_or(USAGE)?),
+            "--staged" => staged = true,
+            "--base" => base = Some(*it.next().ok_or(USAGE)?),
+            "--head" => head = Some(*it.next().ok_or(USAGE)?),
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let scope = match (staged, base, head) {
+        (false, None, None) => Scope::All,
+        (true, None, None) => Scope::Staged,
+        (false, Some(b), h) => Scope::Base(b, h),
+        _ => return Err(USAGE.into()),
+    };
+    Ok((json, scope))
+}
+
 fn run(args: &[&str]) -> Result<bool, String> {
     let root = files::repo_root();
     if args == ["tables"] {
         return readme::write(&root, &files::crate_dirs(&root)?).map(|()| true);
     }
-    let (only, rest) = match args {
-        ["comments", rest @ ..] => (true, rest),
-        _ => (false, args),
-    };
-    let (json, paths) = match rest {
-        ["--json", file, paths @ ..] => (Some(*file), paths),
-        _ => (None, rest),
-    };
-    let (mut found, mut measures, count) = if only {
-        let (found, count) = comment_rules(&root, paths)?;
-        (found, Vec::new(), count)
-    } else if paths.is_empty() {
-        every_rule(&root)?
-    } else {
-        return Err("usage: stickler lint [comments] [--json <file>] [<path>...] | tables".into());
+    let (json, mut found, mut measures, count) = match args {
+        ["comments", rest @ ..] => {
+            let (json, paths) = match rest {
+                ["--json", file, paths @ ..] => (Some(*file), paths),
+                _ => (None, rest),
+            };
+            let (found, count) = comment_rules(&root, paths)?;
+            (json, found, Vec::new(), count)
+        }
+        _ => {
+            let (json, scope) = parse_args(args)?;
+            let touched = match scope {
+                Scope::All => None,
+                Scope::Staged => Some(files::staged_paths(&root)?),
+                Scope::Base(base, head) => Some(files::changed_paths(&root, base, head)?),
+            };
+            let (found, measures, count) = every_rule(&root, touched.as_ref())?;
+            (json, found, measures, count)
+        }
     };
     found.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
     for v in &found {
@@ -176,7 +214,10 @@ fn comment_rules(
     Ok((found, sources.len()))
 }
 
-fn every_rule(root: &std::path::Path) -> Result<(Vec<Violation>, Vec<Measure>, usize), String> {
+fn every_rule(
+    root: &std::path::Path,
+    touched: Option<&BTreeSet<String>>,
+) -> Result<(Vec<Violation>, Vec<Measure>, usize), String> {
     let sources = files::sources(root)?;
     let dirs = files::crate_dirs(root)?;
     let (mut found, mut names, mut tests) = (Vec::new(), Vec::new(), Vec::new());
@@ -184,13 +225,20 @@ fn every_rule(root: &std::path::Path) -> Result<(Vec<Violation>, Vec<Measure>, u
     for src in &sources {
         match stickler_shape::conflict(&src.text) {
             Some(line) => found.push(src.violation(line, "conflict", CONFLICT.into())),
-            None => check_file(src, &mut found, &mut measures, &mut names, &mut tests),
+            None => check_file(
+                src,
+                touched,
+                &mut found,
+                &mut measures,
+                &mut names,
+                &mut tests,
+            ),
         }
     }
     share::check(&dirs, &sources, &tests, &mut found);
     names::check(&dirs, &names, &mut found);
     macros::check(&dirs, &sources, &mut found);
-    files::check_crates(&dirs, &sources, &mut found, &mut measures);
+    files::check_crates(&dirs, &sources, touched, &mut found, &mut measures);
     files::check_limits(&LIMITS.line_limits, files::LINES, &measures, &mut found);
     files::check_limits(&LIMITS.file_limits, files::FILES, &measures, &mut found);
     runs::check(&sources, &mut found);
@@ -236,8 +284,9 @@ fn report(found: &[Violation], measures: Vec<Measure>) -> stickler_findings::Rep
     r
 }
 
-fn check_file(
+pub(crate) fn check_file(
     src: &files::Source,
+    touched: Option<&BTreeSet<String>>,
     out: &mut Vec<Violation>,
     measures: &mut Vec<Measure>,
     names: &mut Vec<names::Name>,
@@ -251,7 +300,9 @@ fn check_file(
         &src.path,
         base,
     );
-    if measure(measures, "file-lines", &src.path, src.lines, max) {
+    if measure(measures, "file-lines", &src.path, src.lines, max)
+        && touched.is_none_or(|t| t.contains(&src.path))
+    {
         out.push(src.violation(1, "file-lines", format!("{} lines (max {max})", src.lines)));
     }
     let is_rust = src.path.ends_with(".rs");

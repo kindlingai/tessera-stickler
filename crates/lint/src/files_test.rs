@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use crate::LIMITS;
 use crate::files::{Exception, Home, Limit, Source, check_crates, check_homes, check_paths};
 use crate::files::{FILES, LINES, check_limits, macro_dir, raised};
 use crate::macros::{calls, check};
+use crate::{LIMITS, Scope, check_file, parse_args};
 
 fn source(path: &str, text: &str) -> Source {
     Source {
@@ -17,7 +17,7 @@ fn rules(sources: &[Source]) -> Vec<&'static str> {
     let dirs = ["crates/a/".to_string()];
     let mut out = Vec::new();
     check(&dirs, sources, &mut out);
-    check_crates(&dirs, sources, &mut out, &mut Vec::new());
+    check_crates(&dirs, sources, None, &mut out, &mut Vec::new());
     out.iter().map(|v| v.rule).collect()
 }
 
@@ -132,7 +132,7 @@ fn oversized() -> (Vec<String>, Vec<String>) {
     let dirs = ["crates/a/".to_string()];
     let (mut out, mut measures) = (Vec::new(), Vec::new());
     let sources = many(26, |_| "f".into(), "fn f() {}\n");
-    check_crates(&dirs, &sources, &mut out, &mut measures);
+    check_crates(&dirs, &sources, None, &mut out, &mut measures);
     let found = out.iter().map(|v| format!("{} {}", v.path, v.message));
     let sizes = measures
         .iter()
@@ -205,4 +205,60 @@ fn links_skipped() {
     let got = ["a.cu", "b.cu"].map(|p| stickler_shape::linked(&dir, p));
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(got, [false, true]);
+}
+
+#[test]
+fn touched_scope_limits_sizes() {
+    assert_eq!(parse_args(&[]), Ok((None, Scope::All)));
+    assert_eq!(
+        parse_args(&["--json", "r.json", "--staged"]),
+        Ok((Some("r.json"), Scope::Staged))
+    );
+    assert_eq!(
+        parse_args(&["--base", "main", "--head", "HEAD"]),
+        Ok((None, Scope::Base("main", Some("HEAD"))))
+    );
+    assert!(parse_args(&["--staged", "--base", "main"]).is_err());
+    assert!(parse_args(&["--head", "HEAD"]).is_err());
+    let dirs = ["crates/a/".to_string()];
+    let sources = many(26, |_| "f".into(), "fn f() {}\n");
+    let set =
+        |items: &[&str]| -> BTreeSet<String> { items.iter().map(|s| s.to_string()).collect() };
+    let crate_hits = |touched: &[&str]| {
+        let (mut out, mut measures) = (Vec::new(), Vec::new());
+        check_crates(
+            &dirs,
+            &sources,
+            Some(&set(touched)),
+            &mut out,
+            &mut measures,
+        );
+        (out.len(), measures.len())
+    };
+    assert_eq!(crate_hits(&["crates/b/src/lib.rs"]), (0, 2));
+    assert_eq!(
+        crate_hits(&["crates/a/Cargo.toml", "crates/a/src/macros/m.rs"]),
+        (0, 2)
+    );
+    assert_eq!(crate_hits(&["crates/a/src/f0.rs"]), (1, 2));
+    let big = Source {
+        path: "crates/a/src/big.rs".into(),
+        text: String::new(),
+        lines: LIMITS.max_file_lines + 1,
+    };
+    let file_hits = |touched: &[&str]| {
+        let (mut out, mut measures, mut names, mut tests) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        check_file(
+            &big,
+            Some(&set(touched)),
+            &mut out,
+            &mut measures,
+            &mut names,
+            &mut tests,
+        );
+        (out.len(), measures.len())
+    };
+    assert_eq!(file_hits(&["crates/a/src/other.rs"]), (0, 1));
+    assert_eq!(file_hits(&["crates/a/src/big.rs"]), (1, 1));
 }
