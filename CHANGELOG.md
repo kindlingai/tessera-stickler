@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.16](https://github.com/kindlingai/tessera-stickler/compare/v0.4.15...v0.4.16) (2026-12-01)
+
+
+### Features
+
+* **action:** emit GitHub workflow annotations for failing checks ([#36](https://github.com/kindlingai/tessera-stickler/issues/36)) ([56f758b](https://github.com/kindlingai/tessera-stickler/commit/56f758b411930bd9786867db9226110617d2d577))
+* **lint:** scope test-share and inline-tests to touched files ([#37](https://github.com/kindlingai/tessera-stickler/issues/37)) ([60fabb7](https://github.com/kindlingai/tessera-stickler/commit/60fabb7d24038ef97aad46361c8b249b7ed115fe))
+
 ## [0.4.15](https://github.com/kindlingai/tessera-stickler/compare/v0.4.14...v0.4.15) (2026-12-01)
 
 
