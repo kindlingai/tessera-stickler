@@ -42,8 +42,13 @@ jobs:
       - run: cargo nextest run --workspace --locked
       - run: cargo build --release --locked
       - run: ./target/release/stickler 2>&1 | grep -q usage
-      # stickler checks this repository with its own rules.
-      - run: ./target/release/stickler lint
+      # stickler checks this repository with its own action and rules.
+      - uses: ./
+        with:
+          include: lint
+          binary: ./target/release/stickler
+          size-review: 'false'
+          artifact-name: checks-lint-${{ matrix.os }}
       # The fetchers' pinned model revisions, cached by revision.
       - if: matrix.os == 'ubuntu-latest'
         id: spacy

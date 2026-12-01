@@ -27,6 +27,10 @@ inputs:
     description: Output review labels for new size breaches instead of failing.
     required: false
     default: 'true'
+  binary:
+    description: Path to an existing stickler binary, skipping download and cache.
+    required: false
+    default: ''
 outputs:
   review:
     description: Space-separated lint-<rule> labels for new size breaches.
@@ -42,6 +46,7 @@ runs:
       env:
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_RELEASES: ${{ inputs.releases }}
+        INPUT_BINARY: ${{ inputs.binary }}
         ACTION_REF: ${{ github.action_ref }}
         INCLUDE: ${{ inputs.include }}
         EXCLUDE: ${{ inputs.exclude }}
@@ -54,13 +59,22 @@ runs:
         if [ -z "$version" ]; then
           version="${ACTION_REF#v}"
         fi
-        if [ -z "$version" ]; then
-          echo "stickler action: set version input or stickler.version in lint.toml" >&2
-          exit 2
+        if [ -n "$INPUT_BINARY" ]; then
+          if [ ! -x "$INPUT_BINARY" ]; then
+            echo "stickler action: binary is not executable: $INPUT_BINARY" >&2
+            exit 2
+          fi
+          version="${version:-local}"
+          dir=$(cd "$(dirname "$INPUT_BINARY")" && pwd)
+        else
+          if [ -z "$version" ]; then
+            echo "stickler action: set version input or stickler.version in lint.toml" >&2
+            exit 2
+          fi
+          dir="${XDG_CACHE_HOME:-$HOME/.cache}/tessera/stickler/$version"
         fi
         releases="${INPUT_RELEASES:-$(key releases)}"
         releases="${releases:-https://github.com/kindlingai/tessera-stickler/releases/download}"
-        dir="${XDG_CACHE_HOME:-$HOME/.cache}/tessera/stickler/$version"
 
         normalize() {
           printf '%s\n' "$1" | tr ', \t' '\n\n\n' | sed '/^$/d'
@@ -104,18 +118,22 @@ runs:
         printf 'version=%s\nreleases=%s\ndir=%s\nlint=%s\nstyle=%s\nsimcheck=%s\n' \
           "$version" "$releases" "$dir" "$run_lint" "$run_style" "$run_simcheck" >> "$GITHUB_OUTPUT"
 
-    - uses: actions/cache@v4
+    - if: inputs.binary == ''
+      uses: actions/cache@v4
       with:
         path: ${{ steps.config.outputs.dir }}
         key: stickler-${{ runner.os }}-${{ runner.arch }}-${{ steps.config.outputs.version }}
     - shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
+        INPUT_BINARY: ${{ inputs.binary }}
         VERSION: ${{ steps.config.outputs.version }}
         RELEASES: ${{ steps.config.outputs.releases }}
         DIR: ${{ steps.config.outputs.dir }}
       run: |
-        "$ACTION_PATH/action/install.sh" "$VERSION" "$RELEASES" "$DIR"
+        if [ -z "$INPUT_BINARY" ]; then
+          "$ACTION_PATH/action/install.sh" "$VERSION" "$RELEASES" "$DIR"
+        fi
         printf '%s\n' "$DIR" >> "$GITHUB_PATH"
 
     # Code-shape rules and task maps. New size breaches ask for human review.
