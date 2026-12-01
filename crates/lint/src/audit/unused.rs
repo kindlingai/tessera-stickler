@@ -1,6 +1,6 @@
 //! Public items that no other crate names.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
@@ -211,7 +211,7 @@ fn read<'a>(dirs: &'a [String], sources: &'a [Source]) -> BTreeMap<&'a str, Crat
         let Some(dir) = owner(dirs, &src.path) else {
             continue;
         };
-        let Ok(tokens) = src.text.parse::<TokenStream>() else {
+        let Some(tokens) = src.tokens() else {
             continue;
         };
         let rel = &src.path[dir.len()..];
@@ -222,7 +222,7 @@ fn read<'a>(dirs: &'a [String], sources: &'a [Source]) -> BTreeMap<&'a str, Crat
             idents(tokens, &mut c.targets);
         } else if rel.starts_with("src/")
             && !is_test_file(rel)
-            && let Ok(file) = syn::parse_file(&src.text)
+            && let Some(file) = src.ast()
         {
             c.collect(&src.path, &file.items);
         }
@@ -231,8 +231,8 @@ fn read<'a>(dirs: &'a [String], sources: &'a [Source]) -> BTreeMap<&'a str, Crat
 }
 
 /// Names reached from the items other crates use.
-fn reached<'a>(c: &'a Crate, outside: &BTreeSet<&str>) -> BTreeSet<&'a str> {
-    let mut by_name: BTreeMap<&str, Vec<&Item>> = BTreeMap::new();
+fn reached(c: &Crate, outside: impl Fn(&str) -> bool) -> HashSet<&str> {
+    let mut by_name: HashMap<&str, Vec<&Item>> = HashMap::new();
     for item in &c.items {
         by_name.entry(&item.name).or_default().push(item);
     }
@@ -242,14 +242,14 @@ fn reached<'a>(c: &'a Crate, outside: &BTreeSet<&str>) -> BTreeSet<&'a str> {
         .keys()
         .copied()
         .chain(called)
-        .filter(|n| outside.contains(n))
+        .filter(|n| outside(n))
         .collect();
     for item in &c.items {
-        if item.via.iter().any(|n| outside.contains(n.as_str())) {
+        if item.via.iter().any(|n| outside(n)) {
             todo.push(&item.name);
         }
     }
-    let mut used = BTreeSet::new();
+    let mut used = HashSet::new();
     while let Some(name) = todo.pop() {
         if !used.insert(name) {
             continue;
@@ -267,23 +267,26 @@ fn reached<'a>(c: &'a Crate, outside: &BTreeSet<&str>) -> BTreeSet<&'a str> {
 
 pub fn check(dirs: &[String], sources: &[Source], out: &mut Vec<Violation>) {
     let crates = read(dirs, sources);
-    let mut users: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut users: HashMap<&str, (&str, bool)> = HashMap::new();
     for (dir, c) in &crates {
         for name in &c.all {
-            users.entry(name).or_default().insert(dir);
+            users
+                .entry(name.as_str())
+                .and_modify(|(first, many)| *many |= *first != *dir)
+                .or_insert((*dir, false));
         }
     }
     for (dir, c) in &crates {
         if !c.has_lib {
             continue;
         }
-        let mut outside = BTreeSet::new();
-        for (name, who) in &users {
-            if who.iter().any(|d| d != dir) || c.targets.contains(*name) {
-                outside.insert(*name);
-            }
-        }
-        let used = reached(c, &outside);
+        let outside = |name: &str| {
+            c.targets.contains(name)
+                || users
+                    .get(name)
+                    .is_some_and(|&(first, many)| many || first != *dir)
+        };
+        let used = reached(c, outside);
         for item in c.items.iter().filter(|i| !used.contains(i.name.as_str())) {
             out.push(Violation {
                 path: item.path.clone(),

@@ -75,18 +75,22 @@ pub fn check(
     root: &Path,
     dirs: &[String],
     sources: &[Source],
+    touched: Option<&BTreeSet<String>>,
+    manifests: bool,
     out: &mut Vec<Violation>,
 ) -> Result<(), String> {
     let pkgs = workspace::load(root)?;
-    layers::check(&pkgs, &LIMITS.layers, &LIMITS.layer_allow, out);
-    layers::facade(&pkgs, &LIMITS.facade, out);
-    layers::placement(&pkgs, &LIMITS.layers, LIMITS.placement_gap, out);
+    if manifests {
+        layers::check(&pkgs, &LIMITS.layers, &LIMITS.layer_allow, out);
+        layers::facade(&pkgs, &LIMITS.facade, out);
+        layers::placement(&pkgs, &LIMITS.layers, LIMITS.placement_gap, out);
+    }
     deps::check(&pkgs, sources, &LIMITS.layers[0], &LIMITS.thin_edge, out);
     unused::check(dirs, sources, out);
     if LIMITS.publish_groups {
         clashes(dirs, &merged(&pkgs)?, sources, out);
     }
-    suite::check(&pkgs, sources, out);
+    suite::check(&pkgs, sources, touched, out);
     repeats::check(sources, out);
     repeats::exprs(sources, &LIMITS.repeat_exprs, out);
     Ok(())
@@ -125,10 +129,14 @@ pub(crate) fn clashes(
                 continue;
             };
             let rel = &src.path[dir.len()..];
-            if !rel.starts_with("src/") || rel.starts_with("src/bin/") || is_test_file(rel) {
+            if !rel.starts_with("src/")
+                || rel.starts_with("src/bin/")
+                || is_test_file(rel)
+                || !src.text.contains("macro_export")
+            {
                 continue;
             }
-            let Ok(file) = syn::parse_file(&src.text) else {
+            let Some(file) = src.ast() else {
                 continue;
             };
             let mut names = Vec::new();

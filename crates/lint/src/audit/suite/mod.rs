@@ -131,7 +131,16 @@ struct Entry<'a> {
     timed: Option<(usize, String)>,
 }
 
-fn entries<'a>(pkgs: &'a [Pkg], sources: &'a [Source]) -> Vec<Entry<'a>> {
+fn entries<'a>(
+    pkgs: &'a [Pkg],
+    sources: &'a [Source],
+    touched: Option<&BTreeSet<String>>,
+) -> Vec<Entry<'a>> {
+    let groups: Option<BTreeSet<String>> = touched.map(|set| {
+        set.iter()
+            .filter_map(|p| home(pkgs, p).map(|(pkg, rel)| group(pkg, rel)))
+            .collect()
+    });
     let mut found = Vec::new();
     for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
         let Some((pkg, rel)) = home(pkgs, &src.path) else {
@@ -139,25 +148,27 @@ fn entries<'a>(pkgs: &'a [Pkg], sources: &'a [Source]) -> Vec<Entry<'a>> {
         };
         let inside = rel.starts_with("src/") && is_test_file(rel);
         let suite = inside || rel.starts_with("tests/");
-        let (Ok(tokens), Ok(file)) = (src.text.parse::<TokenStream>(), syn::parse_file(&src.text))
-        else {
+        if !suite {
+            continue;
+        }
+        let g = group(pkg, rel);
+        if groups.as_ref().is_some_and(|gs| !gs.contains(&g)) {
+            continue;
+        }
+        let (Some(tokens), Some(file)) = (src.tokens(), src.ast()) else {
             continue;
         };
         let mut tests = Tests::default();
-        tests.visit_file(&file);
+        tests.visit_file(file);
         found.push(Entry {
             src,
             pkg,
-            group: group(pkg, rel),
+            group: g,
             suite,
             inside,
-            used: if suite {
-                roots(tokens.clone())
-            } else {
-                BTreeSet::new()
-            },
+            used: roots(tokens.clone()),
             tests: tests.0,
-            timed: if suite { clock(tokens) } else { None },
+            timed: clock(tokens),
         });
     }
     found
@@ -230,8 +241,13 @@ fn timing(all: &[Entry], out: &mut Vec<Violation>) {
     }
 }
 
-pub fn check(pkgs: &[Pkg], sources: &[Source], out: &mut Vec<Violation>) {
-    let all = entries(pkgs, sources);
+pub fn check(
+    pkgs: &[Pkg],
+    sources: &[Source],
+    touched: Option<&BTreeSet<String>>,
+    out: &mut Vec<Violation>,
+) {
+    let all = entries(pkgs, sources, touched);
     homes(&all, pkgs, out);
     timing(&all, out);
 }

@@ -156,14 +156,22 @@ fn files<'a>(pkgs: &'a [Pkg], sources: &'a [Source]) -> Vec<File<'a>> {
         let Some(pkg) = home.max_by_key(|p| p.dir.len()) else {
             continue;
         };
-        let Ok(file) = syn::parse_file(&src.text) else {
-            continue;
-        };
         let rel = &src.path[pkg.dir.len()..];
         let (mut code, mut test) = (Vec::new(), Vec::new());
         if is_test_path(rel) {
-            scan(file.to_token_stream(), &mut test);
+            let Some(tokens) = src.tokens() else {
+                continue;
+            };
+            scan(tokens, &mut test);
+        } else if !src.text.contains("test") {
+            let Some(tokens) = src.tokens() else {
+                continue;
+            };
+            scan(tokens, &mut code);
         } else {
+            let Some(file) = src.ast() else {
+                continue;
+            };
             split(&file.items, &mut code, &mut test);
         }
         found.push(File {

@@ -3,20 +3,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::files::{Exception, Home, Limit, Source, check_crates, check_homes, check_paths};
 use crate::files::{FILES, LINES, check_limits, macro_dir, raised};
 use crate::macros::{calls, check};
-use crate::{LIMITS, Scope, check_file, parse_args};
+use crate::{LIMITS, Needs, Scope, check_file, parse_args};
 
 fn source(path: &str, text: &str) -> Source {
-    Source {
-        path: path.into(),
-        text: text.into(),
-        lines: text.lines().count(),
-    }
+    Source::new(path, text)
 }
 
 fn rules(sources: &[Source]) -> Vec<&'static str> {
     let dirs = ["crates/a/".to_string()];
     let mut out = Vec::new();
-    check(&dirs, sources, &mut out);
+    check(&dirs, sources, None, &mut out);
     check_crates(&dirs, sources, None, &mut out, &mut Vec::new());
     out.iter().map(|v| v.rule).collect()
 }
@@ -241,17 +237,14 @@ fn touched_scope_limits_sizes() {
         (0, 2)
     );
     assert_eq!(crate_hits(&["crates/a/src/f0.rs"]), (1, 2));
-    let big = Source {
-        path: "crates/a/src/big.rs".into(),
-        text: String::new(),
-        lines: LIMITS.max_file_lines + 1,
-    };
+    let big = Source::with_lines("crates/a/src/big.rs", LIMITS.max_file_lines + 1);
     let file_hits = |touched: &[&str]| {
         let (mut out, mut measures, mut names, mut tests) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         check_file(
             &big,
             Some(&set(touched)),
+            false,
             &mut out,
             &mut measures,
             &mut names,
@@ -261,4 +254,12 @@ fn touched_scope_limits_sizes() {
     };
     assert_eq!(file_hits(&["crates/a/src/other.rs"]), (0, 1));
     assert_eq!(file_hits(&["crates/a/src/big.rs"]), (1, 1));
+    let n = |p: &[&str]| Needs::for_scope(Some(&set(p)));
+    assert!(!n(&["AGENTS.md"]).sources && !n(&["AGENTS.md"]).hash && !n(&["AGENTS.md"]).maps);
+    assert!(n(&["a.sh"]).hash && !n(&["a.sh"]).sources);
+    assert!(n(&["README.md"]).readme && !n(&["README.md"]).sources);
+    assert!(n(&["maps/add_x.toml"]).maps && !n(&["maps/add_x.toml"]).sources);
+    assert!(n(&["a/src/lib.rs"]).sources && !n(&["a/src/lib.rs"]).manifests);
+    assert!(n(&["a/Cargo.toml"]).manifests && n(&["a/Cargo.toml"]).readme);
+    assert!(n(&["lint.toml"]).full);
 }

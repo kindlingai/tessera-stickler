@@ -10,11 +10,7 @@ fn listed_rules_advise() {
 }
 
 fn src(path: &str, text: &str) -> Source {
-    Source {
-        path: path.into(),
-        text: text.into(),
-        lines: text.lines().count(),
-    }
+    Source::new(path, text)
 }
 
 #[test]

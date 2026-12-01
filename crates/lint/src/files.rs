@@ -1,9 +1,11 @@
 //! Allowed file types, files the rules read, and crate totals.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use proc_macro2::TokenStream;
 use stickler_maps::listed;
 
 use stickler_findings::Measure;
@@ -14,9 +16,51 @@ pub struct Source {
     pub path: String,
     pub text: String,
     pub lines: usize,
+    ast: OnceCell<Result<syn::File, (usize, String)>>,
+    tokens: OnceCell<Option<TokenStream>>,
 }
 
 impl Source {
+    pub fn new(path: impl Into<String>, text: impl Into<String>) -> Self {
+        let text = text.into();
+        let lines = text.lines().count();
+        Self {
+            path: path.into(),
+            text,
+            lines,
+            ast: OnceCell::new(),
+            tokens: OnceCell::new(),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn with_lines(path: impl Into<String>, lines: usize) -> Self {
+        Self {
+            path: path.into(),
+            text: String::new(),
+            lines,
+            ast: OnceCell::new(),
+            tokens: OnceCell::new(),
+        }
+    }
+
+    pub fn parse(&self) -> Result<&syn::File, (usize, &str)> {
+        let res = self.ast.get_or_init(|| {
+            syn::parse_file(&self.text).map_err(|e| (e.span().start().line, e.to_string()))
+        });
+        res.as_ref().map_err(|(line, msg)| (*line, msg.as_str()))
+    }
+
+    pub fn ast(&self) -> Option<&syn::File> {
+        self.parse().ok()
+    }
+
+    pub fn tokens(&self) -> Option<TokenStream> {
+        self.tokens
+            .get_or_init(|| self.text.parse::<TokenStream>().ok())
+            .clone()
+    }
+
     pub fn violation(&self, line: usize, rule: &'static str, message: String) -> Violation {
         Violation {
             path: self.path.clone(),
@@ -121,6 +165,27 @@ pub(crate) fn touched_crates<'a>(
     crates
 }
 
+/// Crates holding a touched source file or manifest.
+pub(crate) fn affected_crates<'a>(
+    dirs: &'a [String],
+    touched: &BTreeSet<String>,
+) -> BTreeSet<&'a str> {
+    let mut crates = BTreeSet::new();
+    for path in touched {
+        if !is_source(path) && !is_manifest(path) {
+            continue;
+        }
+        if let Some(dir) = owner(dirs, path) {
+            crates.insert(dir);
+        }
+    }
+    crates
+}
+
+pub(crate) fn is_manifest(path: &str) -> bool {
+    path == "Cargo.toml" || path.ends_with("/Cargo.toml")
+}
+
 /// `*.ext` matches by extension, `dir/*` by directory.
 fn matches(pattern: &str, path: &str) -> bool {
     match (pattern.strip_prefix('*'), pattern.strip_suffix('*')) {
@@ -130,27 +195,53 @@ fn matches(pattern: &str, path: &str) -> bool {
     }
 }
 
+/// Whether `path` has `#` comments, per `hash_comment_files`.
+pub(crate) fn is_hash_source(path: &str) -> bool {
+    LIMITS.hash_comment_files.iter().any(|p| matches(p, path))
+}
+
 /// Files with `#` comments, per `hash_comment_files`.
 pub(crate) fn hash_sources(root: &Path) -> Result<Vec<Source>, String> {
-    read(root, |path| {
-        LIMITS.hash_comment_files.iter().any(|p| matches(p, path))
-    })
+    read(root, is_hash_source)
+}
+
+/// Touched files with `#` comments, or all when `only` is `None`.
+pub(crate) fn hash_sources_in(
+    root: &Path,
+    only: Option<&BTreeSet<String>>,
+) -> Result<Vec<Source>, String> {
+    match only {
+        None => hash_sources(root),
+        Some(paths) => Ok(read_list(
+            root,
+            paths.iter().map(String::as_str),
+            is_hash_source,
+        )),
+    }
 }
 
 fn read(root: &Path, keep: impl Fn(&str) -> bool) -> Result<Vec<Source>, String> {
+    let all = listed(root)?;
+    Ok(read_list(root, all.iter().map(String::as_str), keep))
+}
+
+fn read_list<'a>(
+    root: &Path,
+    paths: impl IntoIterator<Item = &'a str>,
+    keep: impl Fn(&str) -> bool,
+) -> Vec<Source> {
     let mut out = Vec::new();
-    for path in listed(root)? {
-        if !keep(&path) || stickler_shape::linked(root, &path) {
+    for path in paths {
+        if !keep(path) || stickler_shape::linked(root, path) {
             continue;
         }
         // Deleted but still in the index.
-        let Ok(text) = std::fs::read_to_string(root.join(&path)) else {
+        let Ok(text) = std::fs::read_to_string(root.join(path)) else {
             continue;
         };
-        let lines = text.lines().count();
-        out.push(Source { path, text, lines });
+        out.push(Source::new(path, text));
     }
-    Ok(out)
+    out
 }
 
 /// One file whose type is not on the allow list.

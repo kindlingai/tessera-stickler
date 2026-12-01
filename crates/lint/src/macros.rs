@@ -1,6 +1,6 @@
 //! Rust `macros/` files: only `macro_rules!`, each called twice or more.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use proc_macro2::{TokenStream, TokenTree};
 use syn::Item;
@@ -39,9 +39,8 @@ struct Def {
 
 /// Definitions in one macros file. Anything else is a violation.
 fn definitions(src: &Source, out: &mut Vec<Violation>) -> Vec<Def> {
-    let file = match syn::parse_file(&src.text) {
-        Ok(f) => f,
-        Err(_) => return Vec::new(),
+    let Some(file) = src.ast() else {
+        return Vec::new();
     };
     let mut defs = Vec::new();
     for item in &file.items {
@@ -75,17 +74,25 @@ fn definitions(src: &Source, out: &mut Vec<Violation>) -> Vec<Def> {
     defs
 }
 
-pub fn check(dirs: &[String], sources: &[Source], out: &mut Vec<Violation>) {
+pub fn check(
+    dirs: &[String],
+    sources: &[Source],
+    crates: Option<&BTreeSet<&str>>,
+    out: &mut Vec<Violation>,
+) {
     let mut defs: BTreeMap<&str, Vec<Def>> = BTreeMap::new();
     let mut counts: BTreeMap<&str, BTreeMap<String, usize>> = BTreeMap::new();
     for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
         let Some(dir) = owner(dirs, &src.path) else {
             continue;
         };
+        if crates.is_some_and(|c| !c.contains(dir)) {
+            continue;
+        }
         if macro_dir(dir, &src.path).is_some() {
             defs.entry(dir).or_default().extend(definitions(src, out));
         }
-        if let Ok(tokens) = src.text.parse::<TokenStream>() {
+        if let Some(tokens) = src.tokens() {
             calls(tokens, counts.entry(dir).or_default());
         }
     }
