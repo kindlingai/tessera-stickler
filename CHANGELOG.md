@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.18](https://github.com/kindlingai/tessera-stickler/compare/v0.4.17...v0.4.18) (2026-12-01)
+
+
+### Bug Fixes
+
+* **action:** key model caches by revision with stickler-version fallback ([#41](https://github.com/kindlingai/tessera-stickler/issues/41)) ([0c6f6d0](https://github.com/kindlingai/tessera-stickler/commit/0c6f6d08fb0e56d7b8999682cc80cceb10644790))
+
 ## [0.4.17](https://github.com/kindlingai/tessera-stickler/compare/v0.4.16...v0.4.17) (2026-12-01)
 
 
