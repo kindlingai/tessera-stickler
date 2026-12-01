@@ -14,6 +14,8 @@ fn pkg(name: &str, dir: &str, deps: &[(&str, Kind)]) -> Pkg {
         dir: dir.into(),
         manifest: MANIFEST.into(),
         deps: deps.iter().map(dep).collect(),
+        is_lib: true,
+        is_macro: false,
     }
 }
 

@@ -15,7 +15,7 @@ mod unused;
 mod unused_test;
 mod workspace;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use stickler_findings::Level;
@@ -40,20 +40,35 @@ pub fn level(rule: &str, warn: &[String]) -> Level {
 }
 
 /// Crate directories that `tessera-publish` merges, by published crate.
-fn merged(root: &Path) -> Result<Vec<Vec<String>>, String> {
-    let groups = tessera_publish::merged(root).map_err(|e| format!("publish plan: {e}"))?;
-    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let mut out = Vec::new();
-    for group in groups {
-        let mut dirs = Vec::new();
-        for dir in group {
-            if let Ok(rel) = dir.strip_prefix(&root) {
-                dirs.push(format!("{}/", rel.display()));
+fn merged(pkgs: &[workspace::Pkg]) -> Result<Vec<Vec<String>>, String> {
+    let find = |name: &str| pkgs.iter().position(|p| p.name == name);
+    let engine = find("tessera-engine").ok_or("publish plan: no tessera-engine package")?;
+    let mut seen = BTreeSet::from([engine]);
+    let mut todo = vec![engine];
+    while let Some(p) = todo.pop() {
+        for d in pkgs[p]
+            .deps
+            .iter()
+            .filter(|d| d.kind == workspace::Kind::Normal)
+        {
+            if let Some(q) = find(&d.name).filter(|q| seen.insert(*q)) {
+                todo.push(q);
             }
         }
-        out.push(dirs);
     }
-    Ok(out)
+    let core: Vec<String> = seen
+        .into_iter()
+        .filter(|&p| !pkgs[p].is_macro)
+        .map(|p| pkgs[p].dir.clone())
+        .collect();
+    let front: Vec<String> = pkgs
+        .iter()
+        .filter(|p| {
+            p.dir.starts_with("frontend/") && p.name != "tessera-command" && p.is_lib && !p.is_macro
+        })
+        .map(|p| p.dir.clone())
+        .collect();
+    Ok([core, front].into_iter().filter(|g| g.len() > 1).collect())
 }
 
 pub fn check(
@@ -69,7 +84,7 @@ pub fn check(
     deps::check(&pkgs, sources, &LIMITS.layers[0], &LIMITS.thin_edge, out);
     unused::check(dirs, sources, out);
     if LIMITS.publish_groups {
-        clashes(dirs, &merged(root)?, sources, out);
+        clashes(dirs, &merged(&pkgs)?, sources, out);
     }
     suite::check(&pkgs, sources, out);
     repeats::check(sources, out);

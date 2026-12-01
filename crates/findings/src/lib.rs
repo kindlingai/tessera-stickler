@@ -97,6 +97,25 @@ impl Report {
     }
 }
 
+/// The proxy URL for `host`, or `None` to connect directly.
+#[allow(clippy::disallowed_methods, reason = "the one sanctioned reader")]
+pub fn proxy(host: &str) -> Option<String> {
+    let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let no = var("NO_PROXY")
+        .or_else(|| var("no_proxy"))
+        .unwrap_or_default();
+    for name in no.split(',') {
+        let name = name.trim().trim_start_matches('.');
+        if name == "*" || host == name || host.ends_with(&format!(".{name}")) {
+            return None;
+        }
+    }
+    var("HTTPS_PROXY")
+        .or_else(|| var("https_proxy"))
+        .or_else(|| var("HTTP_PROXY"))
+        .or_else(|| var("http_proxy"))
+}
+
 /// Runs `run` on the arguments. Code 2 means error.
 pub fn main_of(tool: &str, run: fn(&[&str]) -> Result<bool, String>, args: &[&str]) -> ExitCode {
     match run(args) {

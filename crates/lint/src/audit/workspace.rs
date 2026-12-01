@@ -42,6 +42,8 @@ pub struct Pkg {
     pub dir: String,
     pub manifest: String,
     pub deps: Vec<Dep>,
+    pub is_lib: bool,
+    pub is_macro: bool,
 }
 
 impl Pkg {
@@ -78,6 +80,13 @@ struct Package {
     name: String,
     manifest_path: String,
     dependencies: Vec<Dependency>,
+    #[serde(default)]
+    targets: Vec<Target>,
+}
+
+#[derive(serde::Deserialize)]
+struct Target {
+    kind: Vec<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -119,11 +128,14 @@ pub fn parse(root: &Path, json: &[u8]) -> Result<Vec<Pkg>, String> {
                 kind: kind(d.kind.as_deref()),
             })
             .collect();
+        let has = |want: &str| p.targets.iter().any(|t| t.kind.iter().any(|k| k == want));
         out.push(Pkg {
             name: p.name,
             dir,
             manifest: text,
             deps,
+            is_lib: has("lib"),
+            is_macro: has("proc-macro"),
         });
     }
     Ok(out)

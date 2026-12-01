@@ -3,7 +3,8 @@
 use std::io::Read;
 use std::path::Path;
 
-use tessera_frontend_settings::{HUB, proxy, resolve};
+use stickler_findings::proxy;
+use tessera_frontend_settings::{HUB, resolve};
 
 const REPO: &str = "spacy/en_core_web_sm";
 /// en_core_web_sm 3.7.1. The parity tests check this revision.

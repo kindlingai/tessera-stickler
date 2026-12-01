@@ -8,6 +8,8 @@ fn pkg(name: &str, dir: &str) -> Pkg {
         dir: dir.into(),
         manifest: String::new(),
         deps: Vec::new(),
+        is_lib: true,
+        is_macro: false,
     }
 }
 

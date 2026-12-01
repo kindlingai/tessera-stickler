@@ -12,6 +12,8 @@ fn pkg(name: &str, deps: &[(&str, Kind)]) -> Pkg {
         dir: format!("e/{name}/"),
         manifest: String::new(),
         deps: deps.iter().map(dep).collect(),
+        is_lib: true,
+        is_macro: false,
     }
 }
 
