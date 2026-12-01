@@ -19,27 +19,8 @@ fn url(file: &str) -> String {
 }
 
 /// An agent on the environment's proxy, honouring `NO_PROXY`.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "its own workspace, apart from the front end"
-)]
 fn agent() -> Result<ureq::Agent> {
-    const HOST: &str = "huggingface.co";
-    let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-    let no = var("NO_PROXY")
-        .or_else(|| var("no_proxy"))
-        .unwrap_or_default();
-    for name in no.split(',') {
-        let name = name.trim().trim_start_matches('.');
-        if name == "*" || HOST == name || HOST.ends_with(&format!(".{name}")) {
-            return Ok(ureq::Agent::new());
-        }
-    }
-    let url = var("HTTPS_PROXY")
-        .or_else(|| var("https_proxy"))
-        .or_else(|| var("HTTP_PROXY"))
-        .or_else(|| var("http_proxy"));
-    match url {
+    match stickler_findings::proxy("huggingface.co") {
         Some(url) => Ok(ureq::AgentBuilder::new()
             .proxy(ureq::Proxy::new(&url)?)
             .build()),

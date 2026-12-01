@@ -1715,7 +1715,6 @@ dependencies = [
  "stickler-maps",
  "stickler-shape",
  "syn 2.0.119",
- "tessera-publish",
  "toml",
 ]
 
@@ -2253,18 +2252,6 @@ dependencies = [
  "tessera-engine-comm",
  "tessera-gpukit",
  "tessera-lower",
-]
-
-[[package]]
-name = "tessera-publish"
-version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=0dc5a2dda2bed8254c8d53affaf89b274d63757b#0dc5a2dda2bed8254c8d53affaf89b274d63757b"
-dependencies = [
- "proc-macro2",
- "quote",
- "serde",
- "serde_json",
- "toml",
 ]
 
 [[package]]
