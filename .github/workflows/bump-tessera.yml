@@ -1,0 +1,99 @@
+# Checks nightly for a newer stable tessera release and opens or updates
+# a pull request pinning Cargo.toml and Cargo.lock to its commit.
+name: bump-tessera
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bump-tessera
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      BRANCH: chore/bump-tessera
+      HAS_APP: ${{ secrets.RELEASE_PLEASE_APP_ID != '' && secrets.RELEASE_PLEASE_APP_PRIVATE_KEY != '' }}
+    steps:
+      - id: app-token
+        if: env.HAS_APP == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_PLEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+      - id: check
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/kindlingai/tessera/releases/latest --jq .tag_name)
+          sha=$(gh api "repos/kindlingai/tessera/commits/$tag" --jq .sha)
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::unexpected commit sha for $tag: $sha"
+            exit 1
+          fi
+          cur=$(sed -n 's|.*kindlingai/tessera", rev = "\([0-9a-f]*\)".*|\1|p' Cargo.toml | head -n 1)
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}" --jq '.[0].number // empty')
+          needed=true
+          if [ "$cur" = "$sha" ]; then
+            echo "main already pins tessera $tag ($sha)"
+            needed=false
+          elif [ -n "$pr" ]; then
+            git fetch -q origin "$BRANCH:refs/remotes/origin/$BRANCH"
+            pr_rev=$(git show "origin/$BRANCH:Cargo.toml" | sed -n 's|.*kindlingai/tessera", rev = "\([0-9a-f]*\)".*|\1|p' | head -n 1)
+            if [ "$pr_rev" = "$sha" ] && git merge-base --is-ancestor HEAD "origin/$BRANCH"; then
+              echo "PR #$pr already pins tessera $tag ($sha) on current main"
+              needed=false
+            fi
+          fi
+          printf 'needed=%s\ntag=%s\nsha=%s\ncur=%s\npr=%s\n' \
+            "$needed" "$tag" "$sha" "$cur" "$pr" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.needed == 'true'
+        uses: dtolnay/rust-toolchain@1.99.1
+      - if: steps.check.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.check.outputs.tag }}
+          SHA: ${{ steps.check.outputs.sha }}
+          CUR: ${{ steps.check.outputs.cur }}
+          PR: ${{ steps.check.outputs.pr }}
+        run: |
+          set -euo pipefail
+          git fetch -q origin "$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null || true
+          git checkout -B "$BRANCH"
+          sed -i "s|kindlingai/tessera\", rev = \"[0-9a-f]*\"|kindlingai/tessera\", rev = \"$SHA\"|g" Cargo.toml
+          cargo metadata --format-version=1 >/dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml Cargo.lock
+          title="chore(deps): bump tessera to $TAG"
+          body=$(printf "Updates the %s git dependencies from %s to %s (%s).\n\nRelease: https://github.com/kindlingai/tessera/releases/tag/%s\n" \
+            "\`kindlingai/tessera\`" "\`$CUR\`" "\`$TAG\`" "\`$SHA\`" "$TAG")
+          git commit -m "$title" -m "$body"
+          if git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
+            git push --force-with-lease origin "$BRANCH"
+          else
+            git push -u origin "$BRANCH"
+          fi
+          if [ -n "$PR" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" -X PATCH \
+              -f title="$title" -f body="$body" --jq .html_url
+          else
+            gh api "repos/$GITHUB_REPOSITORY/pulls" -X POST \
+              -f title="$title" -f head="$BRANCH" -f base=main -f body="$body" --jq .html_url
+          fi
