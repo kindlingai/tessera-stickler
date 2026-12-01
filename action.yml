@@ -1,0 +1,260 @@
+name: Stickler
+description: >
+  Installs and caches stickler, and runs lint, style and simcheck in one pass
+  with include and exclude filters.
+inputs:
+  include:
+    description: Checks to run (lint, style, simcheck, or none). Empty runs all.
+    required: false
+    default: ''
+  exclude:
+    description: Checks to skip (lint, style, simcheck).
+    required: false
+    default: ''
+  version:
+    description: Stickler release version. Defaults to lint.toml, then the action tag.
+    required: false
+    default: ''
+  releases:
+    description: Base releases URL. Defaults to lint.toml or kindlingai/tessera-stickler.
+    required: false
+    default: ''
+  artifact-name:
+    description: Name of the uploaded checks artifact.
+    required: false
+    default: checks-stickler
+  size-review:
+    description: Output review labels for new size breaches instead of failing.
+    required: false
+    default: 'true'
+  binary:
+    description: Path to an existing stickler binary, skipping download and cache.
+    required: false
+    default: ''
+outputs:
+  review:
+    description: Space-separated lint-<rule> labels for new size breaches.
+    value: ${{ steps.gate.outputs.review }}
+  version:
+    description: Resolved stickler release version.
+    value: ${{ steps.config.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: config
+      shell: sh
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_RELEASES: ${{ inputs.releases }}
+        INPUT_BINARY: ${{ inputs.binary }}
+        ACTION_REF: ${{ github.action_ref }}
+        INCLUDE: ${{ inputs.include }}
+        EXCLUDE: ${{ inputs.exclude }}
+      run: |
+        key() {
+          [ -f lint.toml ] || return 0
+          sed -n "s/^stickler\.$1 = \"\(.*\)\"$/\1/p" lint.toml
+        }
+        version="${INPUT_VERSION:-$(key version)}"
+        if [ -z "$version" ]; then
+          version="${ACTION_REF#v}"
+        fi
+        if [ -n "$INPUT_BINARY" ]; then
+          if [ ! -x "$INPUT_BINARY" ]; then
+            echo "stickler action: binary is not executable: $INPUT_BINARY" >&2
+            exit 2
+          fi
+          version="${version:-local}"
+          dir=$(cd "$(dirname "$INPUT_BINARY")" && pwd)
+        else
+          if [ -z "$version" ]; then
+            echo "stickler action: set version input or stickler.version in lint.toml" >&2
+            exit 2
+          fi
+          dir="${XDG_CACHE_HOME:-$HOME/.cache}/tessera/stickler/$version"
+        fi
+        releases="${INPUT_RELEASES:-$(key releases)}"
+        releases="${releases:-https://github.com/kindlingai/tessera-stickler/releases/download}"
+
+        normalize() {
+          printf '%s\n' "$1" | tr ', \t' '\n\n\n' | sed '/^$/d'
+        }
+        known='lint style simcheck'
+        check_list() {
+          for item in $(normalize "$1"); do
+            case " $known " in
+            *" $item "*) ;;
+            *)
+              echo "stickler action: unknown check '$item' (expected: $known)" >&2
+              exit 2
+              ;;
+            esac
+          done
+        }
+        inc=$(normalize "$INCLUDE")
+        exc=$(normalize "$EXCLUDE")
+        check_list "$EXCLUDE"
+        run_lint=false
+        run_style=false
+        run_simcheck=false
+        if [ "$inc" != none ]; then
+          check_list "$INCLUDE"
+          if [ -n "$inc" ]; then
+            selected=$inc
+          else
+            selected=$(printf '%s\n' $known)
+          fi
+          has() {
+            printf '%s\n' "$selected" | grep -qxF "$1" && ! printf '%s\n' "$exc" | grep -qxF "$1"
+          }
+          if has lint; then run_lint=true; fi
+          if has style && { [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_EVENT_NAME" = push ]; }; then
+            run_style=true
+          fi
+          if has simcheck && [ "$GITHUB_EVENT_NAME" != merge_group ]; then
+            run_simcheck=true
+          fi
+        fi
+        printf 'version=%s\nreleases=%s\ndir=%s\nlint=%s\nstyle=%s\nsimcheck=%s\n' \
+          "$version" "$releases" "$dir" "$run_lint" "$run_style" "$run_simcheck" >> "$GITHUB_OUTPUT"
+
+    - if: inputs.binary == ''
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.config.outputs.dir }}
+        key: stickler-${{ runner.os }}-${{ runner.arch }}-${{ steps.config.outputs.version }}
+    - shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_BINARY: ${{ inputs.binary }}
+        VERSION: ${{ steps.config.outputs.version }}
+        RELEASES: ${{ steps.config.outputs.releases }}
+        DIR: ${{ steps.config.outputs.dir }}
+      run: |
+        if [ -z "$INPUT_BINARY" ]; then
+          "$ACTION_PATH/action/install.sh" "$VERSION" "$RELEASES" "$DIR"
+        fi
+        printf '%s\n' "$DIR" >> "$GITHUB_PATH"
+
+    # Code-shape rules and task maps. New size breaches ask for human review.
+    - id: gate
+      if: steps.config.outputs.lint == 'true'
+      continue-on-error: true
+      shell: sh
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        SIZE_REVIEW: ${{ inputs.size-review }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/checks"
+        "$ACTION_PATH/action/lint-gate.sh" "$RUNNER_TEMP/checks/lint.json" > "$RUNNER_TEMP/review"
+        tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/review"
+
+    # Comment and prose style on added lines. Pushes to main fill the spaCy cache.
+    - id: spacy
+      if: steps.config.outputs.style == 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/spacy
+        key: spacy-stickler-${{ steps.config.outputs.version }}
+        lookup-only: ${{ github.event_name == 'push' }}
+    # A failed fill on main leaves the next push to try again.
+    - id: spacy_fetch
+      if: steps.config.outputs.style == 'true' && steps.spacy.outputs.cache-hit != 'true'
+      continue-on-error: true
+      shell: sh
+      run: stickler style fetch "$RUNNER_TEMP/spacy"
+    - if: steps.config.outputs.style == 'true' && github.event_name == 'push' && steps.spacy_fetch.outcome == 'success'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/spacy
+        key: spacy-stickler-${{ steps.config.outputs.version }}
+    - id: style
+      if: steps.config.outputs.style == 'true' && github.event_name == 'pull_request' && steps.spacy_fetch.outcome != 'failure'
+      continue-on-error: true
+      shell: sh
+      env:
+        BASE: ${{ github.event.pull_request.base.sha }}
+        HEAD: ${{ github.event.pull_request.head.sha }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/checks"
+        stickler style diff "$RUNNER_TEMP/spacy" "$BASE" "$HEAD" "$RUNNER_TEMP/checks/style.json"
+
+    # Near-copies of code, compared by embeddings, and stale allow.toml pairs.
+    - id: eg2
+      if: steps.config.outputs.simcheck == 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/eg2-text
+        key: eg2-text-stickler-${{ steps.config.outputs.version }}
+    - id: eg2_fetch
+      if: steps.config.outputs.simcheck == 'true' && steps.eg2.outputs.cache-hit != 'true'
+      continue-on-error: true
+      shell: sh
+      run: stickler simcheck fetch "$RUNNER_TEMP/eg2-text"
+    - if: steps.config.outputs.simcheck == 'true' && steps.eg2.outputs.cache-hit != 'true' && steps.eg2_fetch.outcome == 'success'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/eg2-text
+        key: eg2-text-stickler-${{ steps.config.outputs.version }}
+    # Embeddings keyed by window text, in shard files. Each run saves a fresh copy.
+    - if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/simcheck
+        key: simcheck2-${{ github.run_id }}
+        restore-keys: simcheck2-
+    # Pull requests embed changed files and 300 other windows.
+    # Pushes to main only fill the cache, and never fail.
+    - id: simcheck
+      if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure'
+      continue-on-error: true
+      shell: sh
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/checks"
+        if [ -n "$BASE_REF" ]; then
+          stickler simcheck check "$RUNNER_TEMP/eg2-text" "$RUNNER_TEMP/simcheck" "$RUNNER_TEMP/checks/simcheck.json" "origin/$BASE_REF" --budget 300
+        else
+          stickler simcheck check "$RUNNER_TEMP/eg2-text" "$RUNNER_TEMP/simcheck" "$RUNNER_TEMP/checks/simcheck.json" --warm --budget 2000
+        fi
+    - if: always() && steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/simcheck
+        key: simcheck2-${{ github.run_id }}
+    # Each save is a new key. Older keys on this ref only take space
+    # and push other caches past the repository limit. A fork's token
+    # cannot delete caches.
+    - if: >
+        always() && steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure' &&
+        (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        KEEP: simcheck2-${{ github.run_id }}
+      # Nothing goes unless this run's copy saved.
+      run: >
+        gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key simcheck2- --limit 100
+        --json id,key --jq "if any(.[]; .key == \"$KEEP\") then .[] | select(.key != \"$KEEP\") | .id else empty end" |
+        xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
+
+    - if: >
+        always() &&
+        (steps.config.outputs.lint == 'true' || steps.config.outputs.style == 'true' || steps.config.outputs.simcheck == 'true')
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/checks/*.json
+        if-no-files-found: ignore
+
+    - if: >
+        steps.gate.outcome == 'failure' ||
+        (github.event_name == 'pull_request' && steps.spacy_fetch.outcome == 'failure') ||
+        steps.style.outcome == 'failure' ||
+        steps.eg2_fetch.outcome == 'failure' ||
+        steps.simcheck.outcome == 'failure'
+      shell: sh
+      run: exit 1

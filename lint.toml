@@ -82,7 +82,7 @@ hash_comment_files = ["*.toml", "*.yml", "*.yaml", "*.sh", ".githooks/*"]
 # The code is pure Rust, apart from GPU kernels.
 file_types = [
     "*.rs", "*.toml", "*.lock", "*.md", "*.txt", "*.json", "*.yml", "*.yaml",
-    ".gitignore", "LICENSE",
+    "*.sh", ".gitignore", "LICENSE",
 ]
 
 # Files outside `file_types`. Each needs a maintainer's approval and a reason.
