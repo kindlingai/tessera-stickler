@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.14](https://github.com/kindlingai/tessera-stickler/compare/v0.4.13...v0.4.14) (2026-12-01)
+
+
+### Features
+
+* **lint:** scope size limits to touched files and crates ([#30](https://github.com/kindlingai/tessera-stickler/issues/30)) ([a1f2551](https://github.com/kindlingai/tessera-stickler/commit/a1f2551d49c462ba9623cc4c42a3ab80ff6cd5c4))
+
 ## [0.4.13](https://github.com/kindlingai/tessera-stickler/compare/v0.4.12...v0.4.13) (2026-11-30)
 
 
