@@ -4,11 +4,13 @@
 # does not have or that grow past the base output "review=<labels>"
 # instead of failing. Without BASE, size breaches pass.
 # When SIZE_REVIEW=false, any failed rule fails the run.
-# Usage: lint-gate.sh <report.json>
+# Usage: lint-gate.sh <report.json> [breaches_file]
 set -e
 report=$1
+breaches_out=${2:-}
 size_review=${SIZE_REVIEW:-true}
 sizes='["file-lines", "crate-files", "crate-lines"]'
+[ -z "$breaches_out" ] || : >"$breaches_out"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -68,6 +70,9 @@ while read -r rule path n; do
     if [ -z "$was" ] || [ "$n" -gt "$was" ]; then
         echo "New size breach needs a human review: $rule $path ($n, base ${was:-under the limit})" >&2
         echo "lint-$rule" >>"$tmp/labels"
+        if [ -n "$breaches_out" ]; then
+            printf '%s\t%s\n' "$rule" "$path" >>"$breaches_out"
+        fi
     fi
 done <"$tmp/head"
 printf 'review=%s\n' "$(sort -u "$tmp/labels" | tr '\n' ' ' | sed 's/ $//')"

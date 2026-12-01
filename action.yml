@@ -147,7 +147,7 @@ runs:
         SIZE_REVIEW: ${{ inputs.size-review }}
       run: |
         mkdir -p "$RUNNER_TEMP/checks"
-        "$ACTION_PATH/action/lint-gate.sh" "$RUNNER_TEMP/checks/lint.json" > "$RUNNER_TEMP/review"
+        "$ACTION_PATH/action/lint-gate.sh" "$RUNNER_TEMP/checks/lint.json" "$RUNNER_TEMP/review-breaches" > "$RUNNER_TEMP/review"
         tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/review"
 
     # Comment and prose style on added lines. Pushes to main fill the spaCy cache.
@@ -251,10 +251,26 @@ runs:
         if-no-files-found: ignore
 
     - if: >
-        steps.gate.outcome == 'failure' ||
-        (github.event_name == 'pull_request' && steps.spacy_fetch.outcome == 'failure') ||
-        steps.style.outcome == 'failure' ||
-        steps.eg2_fetch.outcome == 'failure' ||
-        steps.simcheck.outcome == 'failure'
+        !cancelled() &&
+        (steps.config.outputs.lint == 'true' || steps.config.outputs.style == 'true' || steps.config.outputs.simcheck == 'true')
       shell: sh
-      run: exit 1
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        CHECKS_DIR: ${{ runner.temp }}/checks
+        REVIEW_BREACHES: ${{ runner.temp }}/review-breaches
+        SIZE_REVIEW: ${{ inputs.size-review }}
+        EVENT_NAME: ${{ github.event_name }}
+        GATE_OUTCOME: ${{ steps.gate.outcome }}
+        SPACY_FETCH_OUTCOME: ${{ steps.spacy_fetch.outcome }}
+        STYLE_OUTCOME: ${{ steps.style.outcome }}
+        EG2_FETCH_OUTCOME: ${{ steps.eg2_fetch.outcome }}
+        SIMCHECK_OUTCOME: ${{ steps.simcheck.outcome }}
+      run: |
+        "$ACTION_PATH/action/annotate.sh"
+        if [ "$GATE_OUTCOME" = failure ] ||
+          { [ "$EVENT_NAME" = pull_request ] && [ "$SPACY_FETCH_OUTCOME" = failure ]; } ||
+          [ "$STYLE_OUTCOME" = failure ] ||
+          [ "$EG2_FETCH_OUTCOME" = failure ] ||
+          [ "$SIMCHECK_OUTCOME" = failure ]; then
+          exit 1
+        fi
