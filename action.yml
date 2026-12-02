@@ -143,7 +143,7 @@ runs:
       shell: sh
       env:
         ACTION_PATH: ${{ github.action_path }}
-        BASE: ${{ github.event.pull_request.base.sha }}
+        BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         SIZE_REVIEW: ${{ inputs.size-review }}
       run: |
         mkdir -p "$RUNNER_TEMP/checks"
