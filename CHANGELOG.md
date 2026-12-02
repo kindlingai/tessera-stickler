@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.20](https://github.com/kindlingai/tessera-stickler/compare/v0.4.19...v0.4.20) (2026-12-02)
+
+
+### Features
+
+* **lint:** limit advice notes to touched files and crates ([#45](https://github.com/kindlingai/tessera-stickler/issues/45)) ([1077656](https://github.com/kindlingai/tessera-stickler/commit/1077656242a01ff035bb1ddf77542f7f3df0a930))
+
 ## [0.4.19](https://github.com/kindlingai/tessera-stickler/compare/v0.4.18...v0.4.19) (2026-12-02)
 
 
