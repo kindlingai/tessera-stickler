@@ -15,8 +15,15 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 code=0
+case "${BASE:-}" in
+'' | 0000000000000000000000000000000000000000) BASE='' ;;
+*)
+    if ! git cat-file -e "$BASE^{commit}" 2>/dev/null && ! git fetch -q --depth=1 origin "$BASE" 2>/dev/null; then
+        BASE=''
+    fi
+    ;;
+esac
 if [ -n "$BASE" ]; then
-    git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q --depth=1 origin "$BASE"
     stickler lint --json "$report" --base "$BASE" >&2 || code=$?
 else
     stickler lint --json "$report" >&2 || code=$?
