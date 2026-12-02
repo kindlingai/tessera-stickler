@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::files::{Exception, Home, Limit, Source, check_crates, check_homes, check_paths};
 use crate::files::{FILES, LINES, check_limits, macro_dir, raised};
 use crate::macros::{calls, check};
-use crate::{LIMITS, Needs, Scope, check_file, parse_args};
+use crate::{LIMITS, Needs, Scope, Violation, check_file, keep_notes, parse_args};
 
 fn source(path: &str, text: &str) -> Source {
     Source::new(path, text)
@@ -262,4 +262,28 @@ fn touched_scope_limits_sizes() {
     assert!(n(&["a/src/lib.rs"]).sources && !n(&["a/src/lib.rs"]).manifests);
     assert!(n(&["a/Cargo.toml"]).manifests && n(&["a/Cargo.toml"]).readme);
     assert!(n(&["lint.toml"]).full);
+    let v = |path: &str, rule: &'static str| Violation {
+        path: path.into(),
+        line: 1,
+        rule,
+        message: String::new(),
+    };
+    let mut notes = vec![
+        v("crates/a/src/f0.rs", "type-copy"),
+        v("crates/a/src/f1.rs", "type-copy"),
+        v("crates/a/Cargo.toml", "thin-edge"),
+        v("crates/b/Cargo.toml", "placement"),
+        v("crates/b/src/x.rs", "unused-pub"),
+    ];
+    let all_dirs = ["crates/a/".into(), "crates/b/".into()];
+    keep_notes(&all_dirs, &set(&["crates/a/src/f0.rs"]), &mut notes);
+    let kept: Vec<&str> = notes.iter().map(|x| x.path.as_str()).collect();
+    assert_eq!(
+        kept,
+        [
+            "crates/a/src/f0.rs",
+            "crates/a/Cargo.toml",
+            "crates/b/src/x.rs"
+        ]
+    );
 }

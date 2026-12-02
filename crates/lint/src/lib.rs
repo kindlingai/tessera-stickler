@@ -305,6 +305,9 @@ fn every_rule(
         if needs.maps {
             check_maps(root, &mut found)?;
         }
+        if let Some(set) = touched {
+            keep_notes(&[], set, &mut found);
+        }
         return Ok((found, measures, touched.map_or(0, BTreeSet::len)));
     }
     let sources = files::sources(root)?;
@@ -348,12 +351,30 @@ fn every_rule(
         check_maps(root, &mut found)?;
     }
     audit::check(root, &dirs, &sources, scope, needs.manifests, &mut found)?;
+    if let Some(set) = touched {
+        keep_notes(&dirs, set, &mut found);
+    }
     Ok((found, measures, sources.len()))
 }
 
 /// A note advises and does not fail the run.
 fn is_note(v: &Violation) -> bool {
     audit::level(v.rule, &LIMITS.warn_rules) == stickler_findings::Level::Note
+}
+
+/// Drops advice notes outside touched files and touched crates.
+pub(crate) fn keep_notes(dirs: &[String], touched: &BTreeSet<String>, found: &mut Vec<Violation>) {
+    let crates = files::affected_crates(dirs, touched);
+    found.retain(|v| {
+        if !is_note(v) || v.path.is_empty() {
+            return true;
+        }
+        if touched.contains(&v.path) {
+            return true;
+        }
+        files::is_manifest(&v.path)
+            && files::owner(dirs, &v.path).is_some_and(|d| crates.contains(d))
+    });
 }
 
 /// Violations as findings, for stickler.
