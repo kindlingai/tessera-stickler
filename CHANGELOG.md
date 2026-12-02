@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.19](https://github.com/kindlingai/tessera-stickler/compare/v0.4.18...v0.4.19) (2026-12-02)
+
+
+### Bug Fixes
+
+* **action:** pass base SHA on merge_group and push events ([#43](https://github.com/kindlingai/tessera-stickler/issues/43)) ([3955bf0](https://github.com/kindlingai/tessera-stickler/commit/3955bf05644217e18bf1188d6c7466071441cc05))
+
 ## [0.4.18](https://github.com/kindlingai/tessera-stickler/compare/v0.4.17...v0.4.18) (2026-12-01)
 
 
