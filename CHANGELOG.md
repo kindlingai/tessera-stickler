@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.23](https://github.com/kindlingai/tessera-stickler/compare/v0.4.22...v0.4.23) (2026-12-04)
+
+
+### Features
+
+* **action:** stop pull request simcheck at simcheck_seconds ([#53](https://github.com/kindlingai/tessera-stickler/issues/53)) ([99cfa57](https://github.com/kindlingai/tessera-stickler/commit/99cfa57e57e9e37571b93f1d2ee1c49a472d4a94))
+
 ## [0.4.22](https://github.com/kindlingai/tessera-stickler/compare/v0.4.21...v0.4.22) (2026-12-04)
 
 
