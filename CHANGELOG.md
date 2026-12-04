@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.22](https://github.com/kindlingai/tessera-stickler/compare/v0.4.21...v0.4.22) (2026-12-04)
+
+
+### Features
+
+* **check:** limit simcheck time in stickler run ([#51](https://github.com/kindlingai/tessera-stickler/issues/51)) ([c1fb3ea](https://github.com/kindlingai/tessera-stickler/commit/c1fb3ea55b73765f04947990860a86ae45f9be55))
+
 ## [0.4.21](https://github.com/kindlingai/tessera-stickler/compare/v0.4.20...v0.4.21) (2026-12-04)
 
 
