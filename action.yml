@@ -73,6 +73,8 @@ runs:
           fi
           dir="${XDG_CACHE_HOME:-$HOME/.cache}/tessera/stickler/$version"
         fi
+        cache_dir="$HOME/.cache/tessera"
+        mkdir -p "$cache_dir"
         releases="${INPUT_RELEASES:-$(key releases)}"
         releases="${releases:-https://github.com/kindlingai/tessera-stickler/releases/download}"
 
@@ -115,11 +117,12 @@ runs:
             run_simcheck=true
           fi
         fi
-        printf 'version=%s\nreleases=%s\ndir=%s\nlint=%s\nstyle=%s\nsimcheck=%s\n' \
-          "$version" "$releases" "$dir" "$run_lint" "$run_style" "$run_simcheck" >> "$GITHUB_OUTPUT"
+        printf 'version=%s\nreleases=%s\ndir=%s\ncache_dir=%s\nlint=%s\nstyle=%s\nsimcheck=%s\n' \
+          "$version" "$releases" "$dir" "$cache_dir" "$run_lint" "$run_style" "$run_simcheck" >> "$GITHUB_OUTPUT"
 
-    - if: inputs.binary == ''
-      uses: actions/cache@v4
+    - id: stickler_cache
+      if: inputs.binary == ''
+      uses: actions/cache/restore@v4
       with:
         path: ${{ steps.config.outputs.dir }}
         key: stickler-${{ runner.os }}-${{ runner.arch }}-${{ steps.config.outputs.version }}
@@ -135,6 +138,15 @@ runs:
           "$ACTION_PATH/action/install.sh" "$VERSION" "$RELEASES" "$DIR"
         fi
         printf '%s\n' "$DIR" >> "$GITHUB_PATH"
+    - if: >
+        inputs.binary == '' &&
+        github.ref == 'refs/heads/main' &&
+        steps.stickler_cache.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.config.outputs.dir }}
+        key: stickler-${{ runner.os }}-${{ runner.arch }}-${{ steps.config.outputs.version }}
 
     # Code-shape rules and task maps. New size breaches ask for human review.
     - id: gate
@@ -155,7 +167,7 @@ runs:
       if: steps.config.outputs.style == 'true'
       uses: actions/cache/restore@v4
       with:
-        path: ${{ runner.temp }}/spacy
+        path: ${{ steps.config.outputs.cache_dir }}/spacy
         key: spacy-en-core-web-sm-8fb6f8155286360bf5486fe399e2738d1df7ded2
         restore-keys: spacy-stickler-
     # A failed fill on main leaves the next push to try again.
@@ -163,16 +175,18 @@ runs:
       if: steps.config.outputs.style == 'true' && steps.spacy.outputs.cache-matched-key == ''
       continue-on-error: true
       shell: sh
-      run: stickler style fetch "$RUNNER_TEMP/spacy"
+      env:
+        CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
+      run: stickler style fetch "$CACHE_DIR/spacy"
     - if: >
         steps.config.outputs.style == 'true' &&
-        github.event_name == 'push' &&
+        github.ref == 'refs/heads/main' &&
         steps.spacy.outputs.cache-hit != 'true' &&
         steps.spacy_fetch.outcome != 'failure'
       continue-on-error: true
       uses: actions/cache/save@v4
       with:
-        path: ${{ runner.temp }}/spacy
+        path: ${{ steps.config.outputs.cache_dir }}/spacy
         key: spacy-en-core-web-sm-8fb6f8155286360bf5486fe399e2738d1df7ded2
     - id: style
       if: steps.config.outputs.style == 'true' && github.event_name == 'pull_request' && steps.spacy_fetch.outcome != 'failure'
@@ -181,64 +195,63 @@ runs:
       env:
         BASE: ${{ github.event.pull_request.base.sha }}
         HEAD: ${{ github.event.pull_request.head.sha }}
+        CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
       run: |
         mkdir -p "$RUNNER_TEMP/checks"
-        stickler style diff "$RUNNER_TEMP/spacy" "$BASE" "$HEAD" "$RUNNER_TEMP/checks/style.json"
+        stickler style diff "$CACHE_DIR/spacy" "$BASE" "$HEAD" "$RUNNER_TEMP/checks/style.json"
 
     # Near-copies of code, compared by embeddings, and stale allow.toml pairs.
-    - id: eg2
-      if: steps.config.outputs.simcheck == 'true'
-      uses: actions/cache/restore@v4
-      with:
-        path: ${{ runner.temp }}/eg2-text
-        key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
-        restore-keys: eg2-text-stickler-
+    # Fetch eg2-text directly rather than storing a 405 MiB model in Actions cache.
     - id: eg2_fetch
-      if: steps.config.outputs.simcheck == 'true' && steps.eg2.outputs.cache-matched-key == ''
+      if: steps.config.outputs.simcheck == 'true'
       continue-on-error: true
       shell: sh
-      run: stickler simcheck fetch "$RUNNER_TEMP/eg2-text"
-    - if: >
-        steps.config.outputs.simcheck == 'true' &&
-        steps.eg2.outputs.cache-hit != 'true' &&
-        steps.eg2_fetch.outcome != 'failure'
-      uses: actions/cache/save@v4
-      with:
-        path: ${{ runner.temp }}/eg2-text
-        key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
-    # Embeddings keyed by window text, in shard files. Each run saves a fresh copy.
-    - if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure'
+      env:
+        CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
+      run: |
+        mkdir -p "$CACHE_DIR/eg2-text"
+        stickler simcheck fetch "$CACHE_DIR/eg2-text"
+    # Embeddings keyed by window text, in shard files. Main saves fresh copies.
+    - if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome == 'success'
       uses: actions/cache/restore@v4
       with:
-        path: ${{ runner.temp }}/simcheck
+        path: ${{ steps.config.outputs.cache_dir }}/simcheck
         key: simcheck2-${{ github.run_id }}
         restore-keys: simcheck2-
-    # Pull requests embed changed files and 300 other windows.
-    # Pushes to main only fill the cache, and never fail.
+    # Pull requests embed changed files and 300 other windows without writing cache.
+    # Pushes to main fill the cache, and never fail.
     - id: simcheck
-      if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure'
+      if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome == 'success'
       continue-on-error: true
       shell: sh
       env:
         BASE_REF: ${{ github.base_ref }}
+        CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
       run: |
-        mkdir -p "$RUNNER_TEMP/checks"
+        mkdir -p "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks"
         if [ -n "$BASE_REF" ]; then
-          stickler simcheck check "$RUNNER_TEMP/eg2-text" "$RUNNER_TEMP/simcheck" "$RUNNER_TEMP/checks/simcheck.json" "origin/$BASE_REF" --budget 300
+          stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks/simcheck.json" "origin/$BASE_REF" --budget 300
         else
-          stickler simcheck check "$RUNNER_TEMP/eg2-text" "$RUNNER_TEMP/simcheck" "$RUNNER_TEMP/checks/simcheck.json" --warm --budget 2000
+          stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks/simcheck.json" --warm --budget 2000
         fi
-    - if: always() && steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure'
+    - if: >
+        !cancelled() &&
+        steps.config.outputs.simcheck == 'true' &&
+        steps.eg2_fetch.outcome == 'success' &&
+        (steps.simcheck.outcome == 'success' || steps.simcheck.outcome == 'failure') &&
+        github.ref == 'refs/heads/main'
       uses: actions/cache/save@v4
       with:
-        path: ${{ runner.temp }}/simcheck
+        path: ${{ steps.config.outputs.cache_dir }}/simcheck
         key: simcheck2-${{ github.run_id }}
-    # Each save is a new key. Older keys on this ref only take space
-    # and push other caches past the repository limit. A fork's token
-    # cannot delete caches.
+    # Each save on main is a new key. Older keys on main only take space
+    # and push other caches past the repository limit.
     - if: >
-        always() && steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome != 'failure' &&
-        (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        !cancelled() &&
+        steps.config.outputs.simcheck == 'true' &&
+        steps.eg2_fetch.outcome == 'success' &&
+        (steps.simcheck.outcome == 'success' || steps.simcheck.outcome == 'failure') &&
+        github.ref == 'refs/heads/main'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
