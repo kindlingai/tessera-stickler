@@ -201,9 +201,14 @@ runs:
         stickler style diff "$CACHE_DIR/spacy" "$BASE" "$HEAD" "$RUNNER_TEMP/checks/style.json"
 
     # Near-copies of code, compared by embeddings, and stale allow.toml pairs.
-    # Fetch eg2-text directly rather than storing a 405 MiB model in Actions cache.
-    - id: eg2_fetch
+    - id: eg2
       if: steps.config.outputs.simcheck == 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.config.outputs.cache_dir }}/eg2-text
+        key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
+    - id: eg2_fetch
+      if: steps.config.outputs.simcheck == 'true' && steps.eg2.outputs.cache-hit != 'true'
       continue-on-error: true
       shell: sh
       env:
@@ -211,8 +216,21 @@ runs:
       run: |
         mkdir -p "$CACHE_DIR/eg2-text"
         stickler simcheck fetch "$CACHE_DIR/eg2-text"
+    - if: >
+        !cancelled() &&
+        steps.config.outputs.simcheck == 'true' &&
+        github.ref == 'refs/heads/main' &&
+        steps.eg2.outputs.cache-hit != 'true' &&
+        steps.eg2_fetch.outcome == 'success'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.config.outputs.cache_dir }}/eg2-text
+        key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
     # Embeddings keyed by window text, in shard files. Main saves fresh copies.
-    - if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome == 'success'
+    - if: >
+        steps.config.outputs.simcheck == 'true' &&
+        (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success')
       uses: actions/cache/restore@v4
       with:
         path: ${{ steps.config.outputs.cache_dir }}/simcheck
@@ -221,7 +239,9 @@ runs:
     # Pull requests embed changed files and 300 other windows without writing cache.
     # Pushes to main fill the cache, and never fail.
     - id: simcheck
-      if: steps.config.outputs.simcheck == 'true' && steps.eg2_fetch.outcome == 'success'
+      if: >
+        steps.config.outputs.simcheck == 'true' &&
+        (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success')
       continue-on-error: true
       shell: sh
       env:
@@ -237,7 +257,7 @@ runs:
     - if: >
         !cancelled() &&
         steps.config.outputs.simcheck == 'true' &&
-        steps.eg2_fetch.outcome == 'success' &&
+        (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success') &&
         (steps.simcheck.outcome == 'success' || steps.simcheck.outcome == 'failure') &&
         github.ref == 'refs/heads/main'
       uses: actions/cache/save@v4
@@ -249,7 +269,7 @@ runs:
     - if: >
         !cancelled() &&
         steps.config.outputs.simcheck == 'true' &&
-        steps.eg2_fetch.outcome == 'success' &&
+        (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success') &&
         (steps.simcheck.outcome == 'success' || steps.simcheck.outcome == 'failure') &&
         github.ref == 'refs/heads/main'
       shell: bash
