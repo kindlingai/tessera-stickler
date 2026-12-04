@@ -1747,8 +1747,10 @@ name = "stickler-check"
 version = "0.1.0"
 dependencies = [
  "roxmltree",
+ "serde",
  "stickler-findings",
  "tessera-frontend-settings",
+ "toml",
 ]
 
 [[package]]

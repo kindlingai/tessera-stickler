@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use stickler_findings::Report;
 
-const USAGE: &str =
-    "usage: stickler run [--staged | <base> <head>] [--markdown <file> [<link_base>]]
+const USAGE: &str = "usage: stickler run [--staged | <base> <head>] [--simcheck-seconds <n>]
+                    [--markdown <file> [<link_base>]]
        stickler render <json>... [--markdown <file> [<link_base>]]
        stickler tests <junit_xml> <json>
        stickler message <commit_msg_file>
@@ -26,7 +26,10 @@ const USAGE: &str =
 their models are in ~/.cache/tessera/check, and lint over the repository with
 size and test limits scoped to the changed files and crates. It runs the fastest checks
 first. With `--staged` it stops at the first failure, and a range runs every
-check. `message` checks a commit message for style. `render` reads the JSON
+check. `simcheck_seconds` in lint.toml limits simcheck on staged files and
+on a range. At the limit simcheck stops and counts as skipped.
+`--simcheck-seconds` sets the limit for both, 0 for none. `message` checks a
+commit message for style. `render` reads the JSON
 each check writes. `tests` writes failed and slow tests from nextest's JUnit
 file as such JSON. `fetch` downloads both models.";
 
@@ -68,8 +71,16 @@ fn split_markdown<'a>(args: &'a [&'a str]) -> (&'a [&'a str], &'a [&'a str]) {
 }
 
 /// Runs each check. Staged runs stop at the first failure.
-fn gate(changes: &Changes, checks: &[run::Check], markdown: &[&str]) -> Result<bool, String> {
-    let dirs = dirs()?;
+fn gate(
+    changes: &Changes,
+    checks: &[run::Check],
+    markdown: &[&str],
+    simcheck_seconds: Option<u64>,
+) -> Result<bool, String> {
+    let dirs = Dirs {
+        simcheck_seconds,
+        ..dirs()?
+    };
     std::fs::create_dir_all(&dirs.out).map_err(|e| format!("{}: {e}", dirs.out.display()))?;
     let early = matches!(changes, Changes::Staged);
     let mut reports = Vec::new();
@@ -101,6 +112,15 @@ fn run(args: &[&str]) -> Result<bool, String> {
             show(&reports?, markdown).map(|()| true)
         }
         ("run", which) => {
+            let (which, seconds) = match which {
+                [rest @ .., "--simcheck-seconds", n] => {
+                    let n = n
+                        .parse()
+                        .map_err(|_| format!("--simcheck-seconds {n}: not a number"))?;
+                    (rest, Some(n))
+                }
+                _ => (which, None),
+            };
             let changes = match which {
                 ["--staged"] | [] => Changes::Staged,
                 [base, head] => Changes::Range(base.to_string(), head.to_string()),
@@ -110,9 +130,15 @@ fn run(args: &[&str]) -> Result<bool, String> {
                 &changes,
                 &[run::comments, run::style, run::lint, run::simcheck],
                 markdown,
+                seconds,
             )
         }
-        ("message", [file]) => gate(&Changes::Message(file.to_string()), &[run::style], markdown),
+        ("message", [file]) => gate(
+            &Changes::Message(file.to_string()),
+            &[run::style],
+            markdown,
+            None,
+        ),
         _ => Err(USAGE.into()),
     }
 }

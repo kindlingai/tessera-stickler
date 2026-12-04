@@ -1,7 +1,9 @@
 //! Runs each check as a program, and reads its JSON.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 use stickler_findings::Report;
 
 /// The text style reads: staged, a range, or a message.
@@ -20,6 +22,8 @@ pub struct Dirs {
     pub eg2: PathBuf,
     pub cache: PathBuf,
     pub out: PathBuf,
+    /// `--simcheck-seconds`, over lint.toml's `simcheck_seconds`.
+    pub simcheck_seconds: Option<u64>,
 }
 
 impl Dirs {
@@ -33,6 +37,7 @@ impl Dirs {
             eg2: base.join("eg2-text"),
             cache: base.join("simcheck"),
             out: own.join("reports"),
+            simcheck_seconds: None,
         }
     }
 
@@ -57,14 +62,81 @@ fn command(dirs: &Dirs, tool: &str) -> Result<Command, String> {
 
 /// Runs `stickler <tool>` to write `json`. Exit 1 means findings.
 fn exec(dirs: &Dirs, name: &str, tool: &str, args: &[&str], json: &Path) -> Result<Report, String> {
+    exec_within(dirs, name, tool, args, json, None)?.ok_or_else(|| format!("{name} stopped"))
+}
+
+/// Stops the tool at `limit`, and then gives `None`.
+fn exec_within(
+    dirs: &Dirs,
+    name: &str,
+    tool: &str,
+    args: &[&str],
+    json: &Path,
+    limit: Option<Duration>,
+) -> Result<Option<Report>, String> {
     eprintln!("stickler: running {name}");
-    let out = command(dirs, tool)?.args(args).output();
-    let out = out.map_err(|e| format!("{name}: {e}"))?;
-    if !matches!(out.status.code(), Some(0 | 1)) || !json.exists() {
-        let err = String::from_utf8_lossy(&out.stderr);
+    let fail = |e: std::io::Error| format!("{name}: {e}");
+    let mut child = command(dirs, tool)?
+        .args(args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(fail)?;
+    let mut pipe = child
+        .stderr
+        .take()
+        .ok_or_else(|| format!("{name}: no stderr"))?;
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = pipe.read_to_string(&mut text);
+        text
+    });
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(fail)? {
+            break status;
+        }
+        if limit.is_some_and(|l| start.elapsed() >= l) {
+            child.kill().map_err(fail)?;
+            child.wait().map_err(fail)?;
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let err = reader.join().unwrap_or_default();
+    if !matches!(status.code(), Some(0 | 1)) || !json.exists() {
         return Err(format!("{name} failed: {}", err.trim()));
     }
-    Report::read(json)
+    Report::read(json).map(Some)
+}
+
+/// lint.toml's `simcheck_seconds`. 0 means no limit.
+#[derive(serde::Deserialize)]
+struct Seconds {
+    staged: u64,
+    range: u64,
+}
+
+#[derive(serde::Deserialize)]
+struct Config {
+    simcheck_seconds: Option<Seconds>,
+}
+
+fn simcheck_limit(dirs: &Dirs, staged: bool) -> Result<Option<Duration>, String> {
+    let secs = match dirs.simcheck_seconds {
+        Some(secs) => secs,
+        None => {
+            let path = dirs.root.join("lint.toml");
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let config: Config = toml::from_str(&text).map_err(|e| format!("lint.toml: {e}"))?;
+            match (config.simcheck_seconds, staged) {
+                (Some(s), true) => s.staged,
+                (Some(s), false) => s.range,
+                (None, _) => 0,
+            }
+        }
+    };
+    Ok((secs > 0).then(|| Duration::from_secs(secs)))
 }
 
 fn skipped(tool: &str, title: &str, why: String) -> Report {
@@ -161,7 +233,18 @@ pub(crate) fn simcheck(dirs: &Dirs, changes: &Changes) -> Result<Report, String>
         Changes::Staged => args.push("--staged"),
         Changes::Message(_) => {}
     }
-    exec(dirs, "simcheck", "simcheck", &args, &json)
+    let limit = simcheck_limit(dirs, matches!(changes, Changes::Staged))?;
+    match exec_within(dirs, "simcheck", "simcheck", &args, &json, limit)? {
+        Some(report) => Ok(report),
+        None => {
+            let secs = limit.map_or(0, |l| l.as_secs());
+            let why = format!(
+                "stopped after {secs} s. simcheck_seconds in lint.toml or \
+                 --simcheck-seconds sets the limit, 0 for none"
+            );
+            Ok(skipped("simcheck", "Near-copies of code", why))
+        }
+    }
 }
 
 /// Downloads both models into the shared check folder.
