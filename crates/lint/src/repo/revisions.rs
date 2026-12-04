@@ -28,13 +28,11 @@ pub fn check(root: &Path, sources: &[Source], out: &mut Vec<Violation>) {
             }
         }
     }
-    let mut any = false;
-    let mut keyed = Vec::new();
     for file in FILES {
         let Ok(text) = std::fs::read_to_string(root.join(file)) else {
             continue;
         };
-        any = true;
+        let mut keyed = Vec::new();
         for (i, line) in text.lines().enumerate() {
             if !line.trim_start().starts_with("key:") {
                 continue;
@@ -53,11 +51,9 @@ pub fn check(root: &Path, sources: &[Source], out: &mut Vec<Violation>) {
                 }
             }
         }
-    }
-    if any {
         for (src, line, rev) in &pins {
             if !keyed.contains(rev) {
-                let message = format!("`REVISION` {rev} is in no CI cache key");
+                let message = format!("`REVISION` {rev} is in no `{file}` cache key");
                 out.push(src.violation(*line, "ci-revision", message));
             }
         }
