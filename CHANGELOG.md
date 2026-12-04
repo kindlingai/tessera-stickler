@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.21](https://github.com/kindlingai/tessera-stickler/compare/v0.4.20...v0.4.21) (2026-12-04)
+
+
+### Bug Fixes
+
+* **action:** use uniform cache paths and restrict cache writes to main ([#48](https://github.com/kindlingai/tessera-stickler/issues/48)) ([6b2d96d](https://github.com/kindlingai/tessera-stickler/commit/6b2d96d730f19ec772add9954c2d4e4ac1e6dc89))
+
 ## [0.4.20](https://github.com/kindlingai/tessera-stickler/compare/v0.4.19...v0.4.20) (2026-12-02)
 
 
