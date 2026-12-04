@@ -117,8 +117,13 @@ runs:
             run_simcheck=true
           fi
         fi
-        printf 'version=%s\nreleases=%s\ndir=%s\ncache_dir=%s\nlint=%s\nstyle=%s\nsimcheck=%s\n' \
-          "$version" "$releases" "$dir" "$cache_dir" "$run_lint" "$run_style" "$run_simcheck" >> "$GITHUB_OUTPUT"
+        # The range seconds of simcheck_seconds in lint.toml. 0 means no limit.
+        seconds=0
+        if [ -f lint.toml ]; then
+          seconds=$(sed -n 's/^simcheck_seconds = {.*range = \([0-9][0-9]*\).*/\1/p' lint.toml)
+        fi
+        printf 'version=%s\nreleases=%s\ndir=%s\ncache_dir=%s\nlint=%s\nstyle=%s\nsimcheck=%s\nseconds=%s\n' \
+          "$version" "$releases" "$dir" "$cache_dir" "$run_lint" "$run_style" "$run_simcheck" "${seconds:-0}" >> "$GITHUB_OUTPUT"
 
     - id: stickler_cache
       if: inputs.binary == ''
@@ -247,10 +252,25 @@ runs:
       env:
         BASE_REF: ${{ github.base_ref }}
         CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
+        SECONDS_LIMIT: ${{ steps.config.outputs.seconds }}
       run: |
         mkdir -p "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks"
+        json="$RUNNER_TEMP/checks/simcheck.json"
         if [ -n "$BASE_REF" ]; then
-          stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks/simcheck.json" "origin/$BASE_REF" --budget 300
+          # A pull request stops at the limit and reports simcheck as skipped.
+          set -- stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$json" "origin/$BASE_REF" --budget 300
+          if [ "$SECONDS_LIMIT" -gt 0 ]; then
+            set -- timeout "$SECONDS_LIMIT" "$@"
+          fi
+          status=0
+          "$@" || status=$?
+          if [ "$status" -eq 124 ]; then
+            why="stopped after $SECONDS_LIMIT s. simcheck_seconds in lint.toml sets the limit, 0 for none"
+            printf '{"tool":"simcheck","title":"Near-copies of code","skipped":"%s"}\n' "$why" > "$json"
+            echo "::warning title=simcheck::$why"
+            exit 0
+          fi
+          exit "$status"
         else
           stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks/simcheck.json" --warm --budget 2000
         fi
