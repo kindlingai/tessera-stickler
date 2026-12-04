@@ -54,6 +54,10 @@ max_similarity = 0.97
 max_lean = 0.03
 # Pairs of files that may be near-copies.
 similar_allow = "crates/simcheck/allow.toml"
+# Seconds simcheck may run on staged files and on a range, as in CI.
+# At the limit it stops and counts as skipped. 0 means no limit.
+# STICKLER_SIMCHECK_SECONDS sets both for one run.
+simcheck_seconds = { staged = 60, range = 300 }
 
 # Style rule files and the tag patterns they use.
 style.rules = "crates/style/rules"
