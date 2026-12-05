@@ -39,6 +39,15 @@ max_test_percent = 1
 # Unpaired test files count against the rest of their crate.
 max_module_test_percent = 25
 
+# The percent of a crate's source lines that are test code: whole
+# files under tests/, whole *_test.rs files and #[cfg(test)] modules.
+# Lines count as crate-lines counts them. Without this key the rule is off.
+max_crate_test_percent = 25
+
+# Larger `max` percent for one crate directory ending in `/`.
+# Each needs a maintainer's approval and a reason.
+crate_test_limits = []
+
 # Steps of non-blank lines in a run of line shapes, and the most
 # places one run that long may appear in files of one type.
 # Shapes collapse names and numbers. Struct fields keep their names.

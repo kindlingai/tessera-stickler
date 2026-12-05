@@ -1,11 +1,15 @@
-//! Limits `#[test]` lines against the code they test.
+//! Limits test lines against module code and crate code.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::files::{Source, is_source, owner};
-use crate::rust::is_test_file;
-use crate::{LIMITS, Violation};
+use stickler_findings::Measure;
+
+use crate::files::{
+    Limit, Raises, Source, crate_sources, is_source, owner, raised, touched_crates,
+};
+use crate::rust::{inline_tests, is_test_file};
+use crate::{LIMITS, Violation, measure};
 
 /// Lines of `#[test]` functions in one test file.
 pub struct TestFile {
@@ -95,5 +99,84 @@ pub fn check(
                 message: message(lines, code, "crate code"),
             });
         }
+    }
+}
+
+/// Overrides in `crate_test_limits`, by crate directory.
+pub(crate) const TESTS: Raises = Raises {
+    name: "crate-test-limit",
+    krate: "crate-test-share",
+    file: "",
+};
+
+/// Test lines in one file of crate `dir`.
+fn test_code(dir: &str, src: &Source) -> usize {
+    let rel = src.path.strip_prefix(dir).unwrap_or(&src.path);
+    if is_test_file(&src.path) || rel.starts_with("tests/") {
+        return src.lines;
+    }
+    match src.path.ends_with(".rs").then(|| src.ast()).flatten() {
+        Some(file) => inline_tests(src, file).0,
+        None => 0,
+    }
+}
+
+/// Test lines, total lines and test files of one crate.
+#[derive(Default)]
+struct Share<'a> {
+    tests: usize,
+    total: usize,
+    files: Vec<(usize, &'a str)>,
+}
+
+/// Whole test files and test modules against crate lines.
+pub(crate) fn check_crates(
+    dirs: &[String],
+    sources: &[Source],
+    (base, limits): (Option<usize>, &[Limit]),
+    touched: Option<&BTreeSet<String>>,
+    out: &mut Vec<Violation>,
+    measures: &mut Vec<Measure>,
+) {
+    let Some(base) = base else {
+        return;
+    };
+    let scope = touched.map(|t| touched_crates(dirs, t));
+    let mut crates: BTreeMap<&str, Share> = BTreeMap::new();
+    for (dir, src) in crate_sources(dirs, sources) {
+        let share = crates.entry(dir).or_default();
+        let n = test_code(dir, src);
+        share.tests += n;
+        share.total += src.lines;
+        if n > 0 {
+            share.files.push((n, &src.path));
+        }
+    }
+    for (dir, mut share) in crates {
+        let path = format!("{dir}Cargo.toml");
+        let max = raised(limits, TESTS, TESTS.krate, &path, base);
+        let percent = (share.tests * 100).div_ceil(share.total.max(1));
+        let check = scope.as_ref().is_none_or(|s| s.contains(dir));
+        if !measure(measures, TESTS.krate, &path, percent, max) || !check {
+            continue;
+        }
+        share.files.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+        let top: Vec<String> = share
+            .files
+            .iter()
+            .take(3)
+            .map(|(n, p)| format!("{p} {n}"))
+            .collect();
+        out.push(Violation {
+            path,
+            line: 1,
+            rule: TESTS.krate,
+            message: format!(
+                "{} of {} lines are tests, {percent}% (max {max}%). Largest: {}",
+                share.tests,
+                share.total,
+                top.join(", ")
+            ),
+        });
     }
 }
