@@ -129,6 +129,14 @@ pub(crate) fn test_lines(items: &[Item]) -> (usize, Option<usize>) {
     (total, first)
 }
 
+/// Inline test lines in a file, and the first one.
+pub(crate) fn inline_tests(src: &Source, file: &syn::File) -> (usize, Option<usize>) {
+    match file.attrs.iter().any(is_test) {
+        true => (src.lines, Some(1)),
+        false => test_lines(&file.items),
+    }
+}
+
 /// Lines of `#[test]` functions, including those in inline modules.
 fn test_fns(items: &[Item]) -> usize {
     items
@@ -192,12 +200,7 @@ pub fn check(
     if !check_file {
         return;
     }
-    let whole = file.attrs.iter().any(is_test);
-    let (n, first) = if whole {
-        (src.lines, Some(1))
-    } else {
-        test_lines(&file.items)
-    };
+    let (n, first) = inline_tests(src, file);
     let max = LIMITS.max_test_percent;
     if n * 100 > src.lines * max {
         let message = format!(

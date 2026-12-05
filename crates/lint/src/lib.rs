@@ -50,6 +50,8 @@ pub(crate) struct Limits {
     pub min_macro_calls: usize,
     pub max_test_percent: usize,
     pub max_module_test_percent: usize,
+    #[serde(default)]
+    pub max_crate_test_percent: Option<usize>,
     pub shape_steps: Vec<(usize, usize)>,
     pub extensions: Vec<String>,
     pub hash_comment_files: Vec<String>,
@@ -62,6 +64,8 @@ pub(crate) struct Limits {
     pub line_limits: Vec<files::Limit>,
     #[serde(default)]
     pub file_limits: Vec<files::Limit>,
+    #[serde(default)]
+    pub crate_test_limits: Vec<files::Limit>,
     pub layers: Vec<Vec<String>>,
     #[serde(default)]
     pub layer_allow: Vec<audit::Allow>,
@@ -339,6 +343,17 @@ fn every_rule(
     files::check_crates(&dirs, &sources, scope, &mut found, &mut measures);
     files::check_limits(&LIMITS.line_limits, files::LINES, &measures, &mut found);
     files::check_limits(&LIMITS.file_limits, files::FILES, &measures, &mut found);
+    let tests = (
+        LIMITS.max_crate_test_percent,
+        LIMITS.crate_test_limits.as_slice(),
+    );
+    share::check_crates(&dirs, &sources, tests, scope, &mut found, &mut measures);
+    files::check_limits(
+        &LIMITS.crate_test_limits,
+        share::TESTS,
+        &measures,
+        &mut found,
+    );
     runs::check(&sources, scope, &mut found);
     repo::copies::check(&dirs, &sources, &mut found);
     if needs.revisions {

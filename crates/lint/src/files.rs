@@ -475,6 +475,17 @@ fn max_files(modules: usize) -> usize {
     LIMITS.max_crate_files_base + extra * LIMITS.max_crate_files_addl_module
 }
 
+/// Sources that count toward crate totals, with their crate directory.
+pub(crate) fn crate_sources<'a>(
+    dirs: &'a [String],
+    sources: &'a [Source],
+) -> impl Iterator<Item = (&'a str, &'a Source)> {
+    sources.iter().filter_map(|src| {
+        let dir = owner(dirs, &src.path)?;
+        macro_dir(dir, &src.path).is_none().then_some((dir, src))
+    })
+}
+
 pub(crate) fn check_crates(
     dirs: &[String],
     sources: &[Source],
@@ -491,8 +502,9 @@ pub(crate) fn check_crates(
         };
         if let Some((lang, mdir)) = macro_dir(dir, &src.path) {
             macros.entry((dir, lang)).or_default().push(mdir);
-            continue;
         }
+    }
+    for (dir, src) in crate_sources(dirs, sources) {
         let t = totals.entry(dir).or_default();
         t.files += 1;
         t.lines += src.lines;
