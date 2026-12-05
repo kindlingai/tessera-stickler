@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.24](https://github.com/kindlingai/tessera-stickler/compare/v0.4.23...v0.4.24) (2026-12-05)
+
+
+### Features
+
+* **lint:** add crate-test-share, a cap on a crate's test code ([#57](https://github.com/kindlingai/tessera-stickler/issues/57)) ([6860ad7](https://github.com/kindlingai/tessera-stickler/commit/6860ad79fc96f62be36f5fd7c340e001f7227a05))
+
 ## [0.4.23](https://github.com/kindlingai/tessera-stickler/compare/v0.4.22...v0.4.23) (2026-12-04)
 
 
