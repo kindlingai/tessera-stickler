@@ -3,6 +3,7 @@
 # When SIZE_REVIEW=true (default), size breaches that the base commit
 # does not have or that grow past the base output "review=<labels>"
 # instead of failing. Without BASE, size breaches pass.
+# PR_HEAD is the head commit of a pull request, or empty.
 # When SIZE_REVIEW=false, any failed rule fails the run.
 # Usage: lint-gate.sh <report.json> [breaches_file]
 set -e
@@ -23,6 +24,12 @@ case "${BASE:-}" in
     fi
     ;;
 esac
+# A pull request checkout merges the head into the base branch.
+# The first parent is the base commit of that merge. BASE can be older.
+if [ -n "$BASE" ] && [ -n "${PR_HEAD:-}" ] &&
+    [ "$(git rev-parse -q --verify 'HEAD^2' 2>/dev/null)" = "$PR_HEAD" ]; then
+    BASE=$(git rev-parse 'HEAD^1')
+fi
 if [ -n "$BASE" ]; then
     stickler lint --json "$report" --base "$BASE" >&2 || code=$?
 else
