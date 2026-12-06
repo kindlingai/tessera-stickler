@@ -176,12 +176,18 @@ fn run(args: &[&str]) -> Result<bool, String> {
         }
         _ => {
             let (json, scope) = parse_args(args)?;
-            let touched = match scope {
-                Scope::All => None,
-                Scope::Staged => Some(files::staged_paths(&root)?),
-                Scope::Base(base, head) => Some(files::changed_paths(&root, base, head)?),
+            let (touched, from) = match scope {
+                Scope::All => (None, None),
+                Scope::Staged => (Some(files::staged_paths(&root)?), Some("HEAD".to_string())),
+                Scope::Base(base, head) => {
+                    let from = files::diff_from(&root, base, head.unwrap_or("HEAD"));
+                    (Some(files::changed_paths(&root, &from, head)?), Some(from))
+                }
             };
-            let (found, measures, count) = every_rule(&root, touched.as_ref())?;
+            let (mut found, measures, count) = every_rule(&root, touched.as_ref())?;
+            if let Some(rev) = from {
+                files::check_growth(&root, &rev, &measures, &mut found)?;
+            }
             (json, found, measures, count)
         }
     };

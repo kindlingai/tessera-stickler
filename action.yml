@@ -161,6 +161,7 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
         SIZE_REVIEW: ${{ inputs.size-review }}
       run: |
         mkdir -p "$RUNNER_TEMP/checks"

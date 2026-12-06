@@ -287,3 +287,48 @@ fn touched_scope_limits_sizes() {
         ]
     );
 }
+
+fn measures(list: &[(&str, &str, usize)]) -> Vec<stickler_findings::Measure> {
+    let one = |&(rule, path, value): &(&str, &str, usize)| stickler_findings::Measure {
+        rule: rule.into(),
+        path: path.into(),
+        value,
+        max: 0,
+    };
+    list.iter().map(one).collect()
+}
+
+#[test]
+fn held_breaches_drop() {
+    let before = measures(&[
+        ("file-lines", "a.rs", 1001),
+        ("crate-lines", "k/Cargo.toml", 9),
+    ]);
+    let now = measures(&[
+        ("file-lines", "a.rs", 1001),
+        ("file-lines", "new.rs", 1200),
+        ("crate-lines", "k/Cargo.toml", 10),
+    ]);
+    let mut found = Vec::new();
+    for (rule, path) in [
+        ("file-lines", "a.rs"),
+        ("file-lines", "new.rs"),
+        ("crate-lines", "k/Cargo.toml"),
+        ("comment-words", "a.rs"),
+    ] {
+        found.push(crate::Violation {
+            path: path.into(),
+            line: 1,
+            rule,
+            message: String::new(),
+        });
+    }
+    crate::files::keep_grown(&before, &now, &mut found);
+    let kept: Vec<_> = found.iter().map(|v| (v.rule, v.path.as_str())).collect();
+    let want = [
+        ("file-lines", "new.rs"),
+        ("crate-lines", "k/Cargo.toml"),
+        ("comment-words", "a.rs"),
+    ];
+    assert_eq!(kept, want);
+}

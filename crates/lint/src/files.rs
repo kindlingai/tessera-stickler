@@ -2,8 +2,9 @@
 
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use proc_macro2::TokenStream;
 use stickler_maps::listed;
@@ -92,7 +93,7 @@ pub fn sources(root: &Path) -> Result<Vec<Source>, String> {
 }
 
 /// Runs `git` with `-z` and splits the NUL output.
-fn git_paths(root: &Path, args: &[&str]) -> Result<Vec<String>, String> {
+pub(crate) fn git_paths(root: &Path, args: &[&str]) -> Result<Vec<String>, String> {
     let out = Command::new("git")
         .args(args)
         .current_dir(root)
@@ -110,7 +111,7 @@ fn git_paths(root: &Path, args: &[&str]) -> Result<Vec<String>, String> {
 }
 
 /// Merge base of `base` and `head`, or `base`.
-fn diff_from(root: &Path, base: &str, head: &str) -> String {
+pub(crate) fn diff_from(root: &Path, base: &str, head: &str) -> String {
     let out = Command::new("git")
         .args(["merge-base", base, head])
         .current_dir(root)
@@ -127,14 +128,13 @@ pub(crate) fn staged_paths(root: &Path) -> Result<BTreeSet<String>, String> {
     Ok(git_paths(root, &args)?.into_iter().collect())
 }
 
-/// Paths changed from `base` to `head` or the worktree.
+/// Paths changed from `from` to `head` or the worktree.
 pub(crate) fn changed_paths(
     root: &Path,
-    base: &str,
+    from: &str,
     head: Option<&str>,
 ) -> Result<BTreeSet<String>, String> {
-    let from = diff_from(root, base, head.unwrap_or("HEAD"));
-    let mut args = vec!["diff", "-z", "--name-only", "--no-renames", &from];
+    let mut args = vec!["diff", "-z", "--name-only", "--no-renames", from];
     if let Some(h) = head {
         args.push(h);
     }
@@ -575,4 +575,133 @@ pub(crate) fn spec_places<'a>(globs: &[String], paths: impl IntoIterator<Item = 
         }
     }
     other + specs.values().max().unwrap_or(&0)
+}
+
+/// Rules that fail a scoped run only on growth.
+const GROWTH: [&str; 4] = [
+    "file-lines",
+    "crate-files",
+    "crate-lines",
+    crate::share::TESTS.krate,
+];
+
+fn value(measures: &[Measure], v: &Violation) -> Option<usize> {
+    let hit = |m: &&Measure| m.rule == v.rule && m.path == v.path;
+    measures.iter().find(hit).map(|m| m.value)
+}
+
+/// Drops breaches whose measure is no larger than in `before`.
+pub(crate) fn keep_grown(before: &[Measure], now: &[Measure], found: &mut Vec<Violation>) {
+    found.retain(|v| {
+        if !GROWTH.contains(&v.rule) {
+            return true;
+        }
+        match (value(before, v), value(now, v)) {
+            (Some(was), Some(is)) => is > was,
+            _ => true,
+        }
+    });
+}
+
+/// The contents of `paths` at `rev`, through one `git cat-file`.
+fn blobs(root: &Path, rev: &str, paths: Vec<String>) -> Result<Vec<Source>, String> {
+    let fail = |e: std::io::Error| format!("git cat-file: {e}");
+    let mut child = Command::new("git")
+        .args(["cat-file", "--batch"])
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(fail)?;
+    let (mut stdin, mut stdout) = match (child.stdin.take(), child.stdout.take()) {
+        (Some(i), Some(o)) => (i, o),
+        _ => return Err("git cat-file: no pipes".into()),
+    };
+    let mut names = String::new();
+    for path in &paths {
+        names.push_str(&format!("{rev}:{path}\n"));
+    }
+    let writer = std::thread::spawn(move || stdin.write_all(names.as_bytes()));
+    let mut data = Vec::new();
+    stdout.read_to_end(&mut data).map_err(fail)?;
+    match writer.join() {
+        Ok(done) => done.map_err(fail)?,
+        Err(_) => return Err("git cat-file: writer stopped".into()),
+    }
+    if !child.wait().map_err(fail)?.success() {
+        return Err("git cat-file --batch failed".into());
+    }
+    let mut out = Vec::new();
+    let mut rest = data.as_slice();
+    for path in paths {
+        let bad = || format!("git cat-file: bad reply for {rev}:{path}");
+        let end = rest.iter().position(|b| *b == b'\n').ok_or_else(bad)?;
+        let head = String::from_utf8_lossy(&rest[..end]).into_owned();
+        rest = &rest[end + 1..];
+        let size = match head.rsplit_once(' ') {
+            Some((_, "missing")) => continue,
+            Some((_, n)) => n.parse::<usize>().map_err(|_| bad())?,
+            None => return Err(bad()),
+        };
+        if rest.len() <= size {
+            return Err(bad());
+        }
+        out.push(Source::new(path, String::from_utf8_lossy(&rest[..size])));
+        rest = &rest[size + 1..];
+    }
+    Ok(out)
+}
+
+/// Measures at `rev` for the breaches in `found`.
+fn measures_at(root: &Path, rev: &str, found: &[Violation]) -> Result<Vec<Measure>, String> {
+    let mut specs = BTreeSet::new();
+    for v in found.iter().filter(|v| GROWTH.contains(&v.rule)) {
+        let spec = match v.path.strip_suffix("Cargo.toml") {
+            Some("") => ".",
+            Some(dir) => dir,
+            None => v.path.as_str(),
+        };
+        specs.insert(spec);
+    }
+    let mut args = vec!["ls-tree", "-r", "-z", "--name-only", rev, "--"];
+    args.extend(specs);
+    let mut paths = git_paths(root, &args)?;
+    paths.retain(|p| is_source(p));
+    let sources = blobs(root, rev, paths)?;
+    let dirs = crate_dirs(root)?;
+    let (mut unused, mut measures) = (Vec::new(), Vec::new());
+    for src in &sources {
+        measure(&mut measures, "file-lines", &src.path, src.lines, 0);
+    }
+    check_crates(&dirs, &sources, None, &mut unused, &mut measures);
+    let tests = (
+        LIMITS.max_crate_test_percent,
+        LIMITS.crate_test_limits.as_slice(),
+    );
+    crate::share::check_crates(&dirs, &sources, tests, None, &mut unused, &mut measures);
+    Ok(measures)
+}
+
+/// Drops size breaches that `rev` has at that size.
+pub(crate) fn check_growth(
+    root: &Path,
+    rev: &str,
+    now: &[Measure],
+    found: &mut Vec<Violation>,
+) -> Result<(), String> {
+    if !found.iter().any(|v| GROWTH.contains(&v.rule)) {
+        return Ok(());
+    }
+    let commit = format!("{rev}^{{commit}}");
+    let known = Command::new("git")
+        .args(["rev-parse", "-q", "--verify", &commit])
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    if !known.status.success() {
+        return Ok(());
+    }
+    let before = measures_at(root, rev, found)?;
+    keep_grown(&before, now, found);
+    Ok(())
 }
