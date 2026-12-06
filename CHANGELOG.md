@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.25](https://github.com/kindlingai/tessera-stickler/compare/v0.4.24...v0.4.25) (2026-12-06)
+
+
+### Bug Fixes
+
+* **lint:** fail size breaches in a scoped run only when the change grows them ([#59](https://github.com/kindlingai/tessera-stickler/issues/59)) ([cf9cc6e](https://github.com/kindlingai/tessera-stickler/commit/cf9cc6e871beea2e9c80863a35f0231b4a535073))
+
 ## [0.4.24](https://github.com/kindlingai/tessera-stickler/compare/v0.4.23...v0.4.24) (2026-12-05)
 
 
