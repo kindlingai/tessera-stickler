@@ -4,8 +4,9 @@ use crate::windows::{Window, overlap};
 use anyhow::Result;
 use rayon::prelude::*;
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Two files' closest window pair, and how many pairs pass.
 pub struct Hit {
@@ -37,11 +38,20 @@ impl Allow {
         }
     }
 
-    /// The index of the pair that allows `a` beside `b`.
-    fn find(&self, a: &str, b: &str) -> Option<usize> {
-        self.pairs
-            .iter()
-            .position(|(x, y)| (x == a && y == b) || (x == b && y == a))
+    /// Each allow pair's index, by the ids of its two files in either order.
+    fn by_ids(&self, wins: &[Window], file: &[usize]) -> HashMap<(usize, usize), usize> {
+        let mut id: HashMap<&str, usize> = HashMap::new();
+        for (w, f) in wins.iter().zip(file) {
+            id.insert(w.path.as_str(), *f);
+        }
+        let mut out = HashMap::new();
+        for (p, (a, b)) in self.pairs.iter().enumerate() {
+            if let (Some(&x), Some(&y)) = (id.get(a.as_str()), id.get(b.as_str())) {
+                out.insert((x, y), p);
+                out.insert((y, x), p);
+            }
+        }
+        out
     }
 
     /// Pairs that allowed nothing, given which ones did.
@@ -121,6 +131,9 @@ pub fn near(
     let wanted = |i: usize| focus.is_none_or(|f| f[i]);
     let (n, pre) = prefixes(embs);
     let screen = min - PREFIX_SLACK;
+    // Allowed pairs drop inside the loop, so near-identical allowed files add no rows.
+    let allowed = allow.by_ids(wins, &file);
+    let used: Vec<AtomicBool> = allow.pairs.iter().map(|_| AtomicBool::new(false)).collect();
     let found: Vec<(usize, usize, f32)> = (0..wins.len())
         .into_par_iter()
         .flat_map_iter(|i| {
@@ -139,21 +152,20 @@ pub fn near(
                     continue;
                 }
                 let s = dot(&embs[i], &embs[j]);
-                if s >= min {
-                    out.push((i, j, s));
+                if s < min {
+                    continue;
+                }
+                match allowed.get(&(file[i], file[j])) {
+                    Some(&p) => used[p].store(true, Ordering::Relaxed),
+                    None => out.push((i, j, s)),
                 }
             }
             out
         })
         .collect();
     let mut by_files: BTreeMap<(&str, &str), Hit> = BTreeMap::new();
-    let mut used = vec![false; allow.pairs.len()];
     for (a, b, score) in found {
         let files = (wins[a].path.as_str(), wins[b].path.as_str());
-        if let Some(i) = allow.find(files.0, files.1) {
-            used[i] = true;
-            continue;
-        }
         let hit = by_files.entry(files).or_insert(Hit {
             a,
             b,
@@ -165,5 +177,6 @@ pub fn near(
             (hit.a, hit.b, hit.score) = (a, b, score);
         }
     }
+    let used = used.into_iter().map(AtomicBool::into_inner).collect();
     (by_files.into_values().collect(), used)
 }

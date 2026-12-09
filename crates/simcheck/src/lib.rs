@@ -98,14 +98,15 @@ fn all_windows(root: &Path, s: &Settings) -> Result<Vec<Window>> {
     Ok(out)
 }
 
-/// Embeds `changed` files, then `budget` other windows.
+/// Embeds `changed` files, then `budget` other windows, and saves the cache.
 fn embed(
     model: &Path,
     wins: &[Window],
-    cache: &mut Cache,
+    cache_file: Option<&Path>,
     changed: &HashSet<String>,
     budget: Option<usize>,
 ) -> Result<Vec<Option<Vec<f32>>>> {
+    let mut cache = Cache::open(cache_file)?;
     let mut required = Vec::new();
     let mut optional = Vec::new();
     for w in wins {
@@ -138,10 +139,11 @@ fn embed(
             eprintln!("embedded {done}/{} ({pct}%) in {secs}s", missing.len());
         }
     }
-    Ok(wins
-        .iter()
-        .map(|w| cache.get(key(&w.text)).cloned())
-        .collect())
+    let keys: Vec<u64> = wins.iter().map(|w| key(&w.text)).collect();
+    if let Some(f) = cache_file {
+        cache.save(f, &keys)?;
+    }
+    Ok(cache.into_rows(&keys))
 }
 
 /// Files staged, or changed between `base` and HEAD.
@@ -182,13 +184,8 @@ fn check(
         std::fs::read_to_string(root.join(&s.similar_allow)).context(s.similar_allow.clone())?;
     let allow = Allow::parse(&allow)?.with_spec(s.spec_paths.clone());
     let wins = all_windows(&root, &s)?;
-    let mut cache = Cache::open(cache_file)?;
     let changed = changed_files(&root, base, mode.staged)?;
-    let found = embed(model, &wins, &mut cache, &changed, mode.budget)?;
-    if let Some(f) = cache_file {
-        let keys: Vec<u64> = wins.iter().map(|w| key(&w.text)).collect();
-        cache.save(f, &keys)?;
-    }
+    let found = embed(model, &wins, cache_file, &changed, mode.budget)?;
     // Compare only the embedded windows.
     let total = wins.len();
     let (mut kept, mut embs) = (Vec::new(), Vec::new());
@@ -286,16 +283,11 @@ fn new_leans(
     let range = format!("{base}...HEAD");
     let diff = git(root, &["diff", "--name-only", "--diff-filter=A", &range])?;
     let added: Vec<String> = diff.lines().map(String::from).collect();
-    let keep: Vec<usize> = (0..wins.len())
-        .filter(|&i| !far::test(&wins[i].path))
-        .collect();
-    let wins: Vec<Window> = keep.iter().map(|&i| wins[i].clone()).collect();
-    let embs: Vec<Vec<f32>> = keep.iter().map(|&i| embs[i].clone()).collect();
     let crates = crates(root)?;
     let movable = movable(root, &crates);
     Ok(far::leans(
-        &wins,
-        &embs,
+        wins,
+        embs,
         &crates,
         &movable,
         (&added, s.max_lean),
@@ -309,20 +301,16 @@ type Tree = (Vec<Window>, Vec<Vec<f32>>, Vec<String>);
 fn tree(model: &Path, cache_file: Option<&Path>) -> Result<Tree> {
     let (root, s) = settings()?;
     let wins = all_windows(&root, &s)?;
-    let mut cache = Cache::open(cache_file)?;
     // `far` and `place` need every window.
-    let found = embed(model, &wins, &mut cache, &HashSet::new(), None)?;
-    let embs: Vec<Vec<f32>> = found.into_iter().map(|e| e.expect("embedded")).collect();
-    if let Some(f) = cache_file {
-        let keys: Vec<u64> = wins.iter().map(|w| key(&w.text)).collect();
-        cache.save(f, &keys)?;
+    let found = embed(model, &wins, cache_file, &HashSet::new(), None)?;
+    let (mut kept, mut embs) = (Vec::new(), Vec::new());
+    for (w, e) in wins.into_iter().zip(found) {
+        if !far::test(&w.path) {
+            kept.push(w);
+            embs.push(e.expect("embedded"));
+        }
     }
-    let keep: Vec<usize> = (0..wins.len())
-        .filter(|&i| !far::test(&wins[i].path))
-        .collect();
-    let embs: Vec<Vec<f32>> = keep.iter().map(|&i| embs[i].clone()).collect();
-    let wins: Vec<Window> = wins.into_iter().filter(|w| !far::test(&w.path)).collect();
-    Ok((wins, embs, crates(&root)?))
+    Ok((kept, embs, crates(&root)?))
 }
 
 /// Prints each file's lean, or only those in `only`.
