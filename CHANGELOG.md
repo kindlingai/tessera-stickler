@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.26](https://github.com/kindlingai/tessera-stickler/compare/v0.4.25...v0.4.26) (2026-12-09)
+
+
+### Bug Fixes
+
+* **simcheck:** keep one copy of the embeddings ([#62](https://github.com/kindlingai/tessera-stickler/issues/62)) ([1a2306f](https://github.com/kindlingai/tessera-stickler/commit/1a2306fa5a97efff5ee68558ad8dd2629d6c8ab4))
+
 ## [0.4.25](https://github.com/kindlingai/tessera-stickler/compare/v0.4.24...v0.4.25) (2026-12-06)
 
 
