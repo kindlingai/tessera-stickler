@@ -123,15 +123,19 @@ fn add(into: &mut Vec<f32>, v: &[f32], sign: f32) {
 
 /// Files by lean, toward crates marked `movable`.
 pub fn files(wins: &[Window], embs: &[Vec<f32>], crates: &[String], movable: &[bool]) -> Vec<File> {
-    let mut paths: Vec<&str> = wins.iter().map(|w| w.path.as_str()).collect();
-    paths.dedup();
-    let mut sums: Vec<Vec<f32>> = vec![Vec::new(); paths.len()];
-    let mut size = vec![0; paths.len()];
-    let mut at = 0;
+    let mut paths: Vec<&str> = Vec::new();
+    let mut sums: Vec<Vec<f32>> = Vec::new();
+    let mut size: Vec<usize> = Vec::new();
     for (w, e) in wins.iter().zip(embs) {
-        if w.path != paths[at] {
-            at += 1;
+        if test(&w.path) {
+            continue;
         }
+        if paths.last() != Some(&w.path.as_str()) {
+            paths.push(&w.path);
+            sums.push(Vec::new());
+            size.push(0);
+        }
+        let at = paths.len() - 1;
         add(&mut sums[at], e, 1.0);
         size[at] += 1;
     }

@@ -137,6 +137,24 @@ impl Cache {
         self.map.get(&k).map(|(_, v)| v)
     }
 
+    /// Each key's embedding, moved out of the cache.
+    pub fn into_rows(self, keys: &[u64]) -> Vec<Option<Vec<f32>>> {
+        let mut map = self.map;
+        let mut first: HashMap<u64, usize> = HashMap::new();
+        let mut out: Vec<Option<Vec<f32>>> = Vec::with_capacity(keys.len());
+        for (i, k) in keys.iter().enumerate() {
+            if let Some((_, v)) = map.remove(k) {
+                first.insert(*k, i);
+                out.push(Some(v));
+            } else if let Some(&j) = first.get(k) {
+                out.push(out[j].clone());
+            } else {
+                out.push(None);
+            }
+        }
+        out
+    }
+
     pub fn insert(&mut self, k: u64, v: Vec<f32>) {
         self.dim = v.len();
         self.map.insert(k, (now(), v));
