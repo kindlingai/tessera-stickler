@@ -25,11 +25,14 @@ const USAGE: &str = "usage: stickler style fetch <pipeline_dir>
 `diff` and `staged` check added lines. `message` checks a commit message.
 Each command fails on any hit.";
 
-/// lint.toml `style` keys: rule and tag files.
+/// lint.toml `style` keys: rule, tag and skipped files.
 #[derive(serde::Deserialize)]
 struct Paths {
     rules: String,
     tags: String,
+    /// Generated files, such as a release changelog.
+    #[serde(default)]
+    skip: Vec<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -67,7 +70,8 @@ impl Checker {
 
     fn hunk(&mut self, mut h: Hunk) -> Result<Vec<Found>, String> {
         // The rules quote the defects they describe.
-        if h.path.starts_with(&self.paths.rules) || h.path == self.paths.tags {
+        let rule_file = h.path.starts_with(&self.paths.rules) || h.path == self.paths.tags;
+        if rule_file || self.paths.skip.contains(&h.path) {
             return Ok(Vec::new());
         }
         prose::apply_ignore(&mut h.lines);
