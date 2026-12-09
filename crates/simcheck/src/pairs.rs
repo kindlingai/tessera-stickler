@@ -38,7 +38,7 @@ impl Allow {
         }
     }
 
-    /// Each allow pair's index, by the ids of its two files in either order.
+    /// Each allow pair's index, by its two file ids.
     fn by_ids(&self, wins: &[Window], file: &[usize]) -> HashMap<(usize, usize), usize> {
         let mut id: HashMap<&str, usize> = HashMap::new();
         for (w, f) in wins.iter().zip(file) {
@@ -131,7 +131,7 @@ pub fn near(
     let wanted = |i: usize| focus.is_none_or(|f| f[i]);
     let (n, pre) = prefixes(embs);
     let screen = min - PREFIX_SLACK;
-    // Allowed pairs drop inside the loop, so near-identical allowed files add no rows.
+    // Allowed pairs drop here, so they add no rows.
     let allowed = allow.by_ids(wins, &file);
     let used: Vec<AtomicBool> = allow.pairs.iter().map(|_| AtomicBool::new(false)).collect();
     let found: Vec<(usize, usize, f32)> = (0..wins.len())

@@ -137,7 +137,7 @@ impl Cache {
         self.map.get(&k).map(|(_, v)| v)
     }
 
-    /// The embedding for each of `keys`, moved out of the cache.
+    /// Each key's embedding, moved out of the cache.
     pub fn into_rows(self, keys: &[u64]) -> Vec<Option<Vec<f32>>> {
         let mut map = self.map;
         let mut first: HashMap<u64, usize> = HashMap::new();

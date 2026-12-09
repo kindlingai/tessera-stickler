@@ -98,7 +98,7 @@ fn all_windows(root: &Path, s: &Settings) -> Result<Vec<Window>> {
     Ok(out)
 }
 
-/// Embeds `changed` files, then `budget` other windows, and saves the cache.
+/// Embeds `changed` files and `budget` other windows, then saves.
 fn embed(
     model: &Path,
     wins: &[Window],
