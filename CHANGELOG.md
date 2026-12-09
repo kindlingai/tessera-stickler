@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.27](https://github.com/kindlingai/tessera-stickler/compare/v0.4.26...v0.4.27) (2026-12-09)
+
+
+### Features
+
+* **style:** skip the files that style.skip lists ([#64](https://github.com/kindlingai/tessera-stickler/issues/64)) ([fd6acee](https://github.com/kindlingai/tessera-stickler/commit/fd6acee6433b5b3c594034c589a9b00b206b10c6))
+
 ## [0.4.26](https://github.com/kindlingai/tessera-stickler/compare/v0.4.25...v0.4.26) (2026-12-09)
 
 
