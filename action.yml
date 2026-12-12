@@ -127,7 +127,7 @@ runs:
 
     - id: stickler_cache
       if: inputs.binary == ''
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.config.outputs.dir }}
         key: stickler-${{ runner.os }}-${{ runner.arch }}-${{ steps.config.outputs.version }}
@@ -148,7 +148,7 @@ runs:
         github.ref == 'refs/heads/main' &&
         steps.stickler_cache.outputs.cache-hit != 'true'
       continue-on-error: true
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.config.outputs.dir }}
         key: stickler-${{ runner.os }}-${{ runner.arch }}-${{ steps.config.outputs.version }}
@@ -171,7 +171,7 @@ runs:
     # Comment and prose style on added lines. Pushes to main fill the spaCy cache.
     - id: spacy
       if: steps.config.outputs.style == 'true'
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.config.outputs.cache_dir }}/spacy
         key: spacy-en-core-web-sm-8fb6f8155286360bf5486fe399e2738d1df7ded2
@@ -190,7 +190,7 @@ runs:
         steps.spacy.outputs.cache-hit != 'true' &&
         steps.spacy_fetch.outcome != 'failure'
       continue-on-error: true
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.config.outputs.cache_dir }}/spacy
         key: spacy-en-core-web-sm-8fb6f8155286360bf5486fe399e2738d1df7ded2
@@ -209,7 +209,7 @@ runs:
     # Near-copies of code, compared by embeddings, and stale allow.toml pairs.
     - id: eg2
       if: steps.config.outputs.simcheck == 'true'
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.config.outputs.cache_dir }}/eg2-text
         key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
@@ -229,7 +229,7 @@ runs:
         steps.eg2.outputs.cache-hit != 'true' &&
         steps.eg2_fetch.outcome == 'success'
       continue-on-error: true
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.config.outputs.cache_dir }}/eg2-text
         key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
@@ -237,7 +237,7 @@ runs:
     - if: >
         steps.config.outputs.simcheck == 'true' &&
         (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success')
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.config.outputs.cache_dir }}/simcheck
         key: simcheck2-${{ github.run_id }}
@@ -281,7 +281,7 @@ runs:
         (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success') &&
         (steps.simcheck.outcome == 'success' || steps.simcheck.outcome == 'failure') &&
         github.ref == 'refs/heads/main'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.config.outputs.cache_dir }}/simcheck
         key: simcheck2-${{ github.run_id }}
@@ -306,7 +306,7 @@ runs:
     - if: >
         always() &&
         (steps.config.outputs.lint == 'true' || steps.config.outputs.style == 'true' || steps.config.outputs.simcheck == 'true')
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ inputs.artifact-name }}
         path: ${{ runner.temp }}/checks/*.json

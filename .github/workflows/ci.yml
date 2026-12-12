@@ -22,7 +22,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@1.99.1
         with:
           components: rustfmt, clippy
@@ -52,7 +52,7 @@ jobs:
       # The fetchers' pinned model revisions, cached by revision.
       - if: matrix.os == 'ubuntu-latest'
         id: spacy
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/spacy
           key: spacy-en-core-web-sm-8fb6f8155286360bf5486fe399e2738d1df7ded2
@@ -60,7 +60,7 @@ jobs:
         run: ./target/release/stickler style fetch "$RUNNER_TEMP/spacy"
       - if: matrix.os == 'ubuntu-latest'
         id: eg2
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/eg2-text
           key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
