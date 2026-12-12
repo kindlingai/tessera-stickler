@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.28](https://github.com/kindlingai/tessera-stickler/compare/v0.4.27...v0.4.28) (2026-12-12)
+
+
+### Bug Fixes
+
+* **action:** pin Node 24 cache and artifact actions in Stickler and CI ([#66](https://github.com/kindlingai/tessera-stickler/issues/66)) ([a67bcc6](https://github.com/kindlingai/tessera-stickler/commit/a67bcc65e8c32ab5c3142ca6d9099836aef395b9))
+
 ## [0.4.27](https://github.com/kindlingai/tessera-stickler/compare/v0.4.26...v0.4.27) (2026-12-09)
 
 
