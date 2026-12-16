@@ -54,10 +54,17 @@ fn crate_of(repo: &Repo, file: &str) -> String {
         .unwrap_or_default()
 }
 
-/// A macro defined in `krate` is callable from `file`.
-fn reaches(repo: &Repo, file: &str, krate: &str, export: bool) -> bool {
-    let same = crate_of(repo, file) == krate;
-    same || (export && repo.text(file).is_some_and(|t| t.contains(krate)))
+/// Macro `name` from `krate` is callable from `file`, re-exports included.
+pub(crate) fn reaches(repo: &Repo, file: &str, krate: &str, name: &str, export: bool) -> bool {
+    if crate_of(repo, file) == krate {
+        return true;
+    }
+    let Some(text) = repo.text(file).filter(|_| export) else {
+        return false;
+    };
+    let via = repo.reexporters(krate, name);
+    let own = crate_of(repo, file);
+    via.iter().any(|k| *k == own || text.contains(k.as_str()))
 }
 
 /// Keys: a wrapper's constants, else literals. `fan` keeps all.
@@ -132,7 +139,7 @@ impl Inventory {
             for file in repo.holding(&needle) {
                 let Some(scan) = repo
                     .scan(file)
-                    .filter(|_| reaches(repo, file, &krate, export))
+                    .filter(|_| reaches(repo, file, &krate, &name, export))
                 else {
                     continue;
                 };
@@ -160,7 +167,7 @@ impl Inventory {
             .or_else(|| {
                 all.iter().find(|&&i| {
                     let m = &self.makers[i];
-                    reaches(repo, file, &m.krate, m.export)
+                    reaches(repo, file, &m.krate, &m.name, m.export)
                 })
             })
             .copied()

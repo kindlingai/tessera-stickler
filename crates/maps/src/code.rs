@@ -565,6 +565,32 @@ impl Repo {
         out
     }
 
+    /// `krate` and every crate that re-exports its macro `name`.
+    pub fn reexporters(&self, krate: &str, name: &str) -> Vec<String> {
+        let defined = |p: &[String]| {
+            let path = format!("{}!", p.join("::"));
+            let hits = self.resolve(&path);
+            hits.iter()
+                .any(|it| self.owner(&it.file).is_some_and(|o| o.ident == krate))
+        };
+        let mut found = vec![krate.to_string()];
+        for k in self.crates.values().filter(|k| k.ident != krate) {
+            let hit = self.modules(k).iter().any(|m| {
+                let named = m.uses.iter().any(|(l, p)| l == name && defined(p));
+                named
+                    || m.globs.iter().any(|g| {
+                        let mut p = g.clone();
+                        p.push(name.to_string());
+                        defined(&p)
+                    })
+            });
+            if hit {
+                found.push(k.ident.clone());
+            }
+        }
+        found
+    }
+
     /// Whether the crate has tests: a tests directory or `#[test]`.
     pub fn has_tests(&self, k: &Krate) -> bool {
         for (p, s) in &self.sources {
