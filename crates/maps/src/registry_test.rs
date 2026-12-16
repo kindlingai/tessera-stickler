@@ -16,9 +16,9 @@ const FILES: &[(&str, &str)] = &[
         "#[macro_export]\nmacro_rules! adopt { () => {} }\n",
     ),
     ("mid/Cargo.toml", "[package]\nname = \"mid-reg\"\n"),
-    ("mid/src/lib.rs", "pub use core_reg::{adopt};\n"),
+    ("mid/src/lib.rs", "pub use core_reg as reg;\n"),
     ("front/Cargo.toml", "[package]\nname = \"front-reg\"\n"),
-    ("front/src/lib.rs", "pub use mid_reg::*;\n"),
+    ("front/src/lib.rs", "pub use mid_reg::reg::*;\nadopt!();\n"),
     ("user/Cargo.toml", "[package]\nname = \"user\"\n"),
     ("user/src/lib.rs", "front_reg::adopt!();\n"),
     ("user/src/other.rs", "adopt!();\n"),
@@ -46,7 +46,7 @@ fn follows_macro_reexports() {
     ));
     write(root);
     let repo = Repo::open(root).unwrap();
-    // Two re-export hops, one named and one glob.
+    // A crate alias, then a glob.
     assert!(reaches(&repo, "user/src/lib.rs", "core_reg", "adopt", true));
     assert!(!reaches(
         &repo,

@@ -63,7 +63,8 @@ pub(crate) fn reaches(repo: &Repo, file: &str, krate: &str, name: &str, export: 
         return false;
     };
     let via = repo.reexporters(krate, name);
-    via.iter().any(|k| text.contains(k.as_str()))
+    let own = crate_of(repo, file);
+    via.iter().any(|k| *k == own || text.contains(k.as_str()))
 }
 
 /// Keys: a wrapper's constants, else literals. `fan` keeps all.
