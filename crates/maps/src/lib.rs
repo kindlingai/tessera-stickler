@@ -12,6 +12,8 @@ mod verbs;
 #[cfg(test)]
 mod cli_test;
 #[cfg(test)]
+mod registry_test;
+#[cfg(test)]
 mod verbs_test;
 
 use std::collections::BTreeMap;
