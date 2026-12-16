@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.29](https://github.com/kindlingai/tessera-stickler/compare/v0.4.28...v0.4.29) (2026-12-16)
+
+
+### Bug Fixes
+
+* **maps:** follow pub use re-exports of exported macros ([#68](https://github.com/kindlingai/tessera-stickler/issues/68)) ([f8b232b](https://github.com/kindlingai/tessera-stickler/commit/f8b232b83fcd1a11759dd6be04aeffc3006b2a54))
+
 ## [0.4.28](https://github.com/kindlingai/tessera-stickler/compare/v0.4.27...v0.4.28) (2026-12-12)
 
 
