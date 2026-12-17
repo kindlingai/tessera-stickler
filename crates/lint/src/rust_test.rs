@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::files::Source;
+use crate::files::{Parsed, Source};
 use crate::rust::{check, is_test_file, test_lines};
 use crate::{Violation, kernel, names};
 
@@ -14,7 +14,13 @@ fn rules_scoped(path: &str, text: &str, touched: Option<&[&str]>) -> Vec<&'stati
         touched.map(|t| t.iter().map(|p| (*p).to_string()).collect());
     let src = source(path, text);
     if path.ends_with(".rs") {
-        check(&src, set.as_ref(), &mut out, &mut found, &mut Vec::new());
+        check(
+            &Parsed::new(&src),
+            set.as_ref(),
+            &mut out,
+            &mut found,
+            &mut Vec::new(),
+        );
     } else {
         kernel::check(&src, &mut found);
     }

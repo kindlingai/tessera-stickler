@@ -17,8 +17,6 @@ pub struct Source {
     pub path: String,
     pub text: String,
     pub lines: usize,
-    ast: OnceCell<Result<syn::File, (usize, String)>>,
-    tokens: OnceCell<Option<TokenStream>>,
 }
 
 impl Source {
@@ -29,8 +27,6 @@ impl Source {
             path: path.into(),
             text,
             lines,
-            ast: OnceCell::new(),
-            tokens: OnceCell::new(),
         }
     }
 
@@ -40,26 +36,19 @@ impl Source {
             path: path.into(),
             text: String::new(),
             lines,
-            ast: OnceCell::new(),
-            tokens: OnceCell::new(),
         }
     }
 
-    pub fn parse(&self) -> Result<&syn::File, (usize, &str)> {
-        let res = self.ast.get_or_init(|| {
-            syn::parse_file(&self.text).map_err(|e| (e.span().start().line, e.to_string()))
-        });
-        res.as_ref().map_err(|(line, msg)| (*line, msg.as_str()))
+    pub fn parse(&self) -> Result<syn::File, (usize, String)> {
+        syn::parse_file(&self.text).map_err(|e| (e.span().start().line, e.to_string()))
     }
 
-    pub fn ast(&self) -> Option<&syn::File> {
+    pub fn ast(&self) -> Option<syn::File> {
         self.parse().ok()
     }
 
     pub fn tokens(&self) -> Option<TokenStream> {
-        self.tokens
-            .get_or_init(|| self.text.parse::<TokenStream>().ok())
-            .clone()
+        self.text.parse::<TokenStream>().ok()
     }
 
     pub fn violation(&self, line: usize, rule: &'static str, message: String) -> Violation {
@@ -69,6 +58,46 @@ impl Source {
             rule,
             message,
         }
+    }
+}
+
+/// One file's token stream and syntax tree, for one pass.
+pub(crate) struct Parsed<'a> {
+    pub src: &'a Source,
+    tokens: OnceCell<Option<TokenStream>>,
+    ast: OnceCell<Result<syn::File, (usize, String)>>,
+}
+
+impl<'a> Parsed<'a> {
+    pub(crate) fn new(src: &'a Source) -> Self {
+        Self {
+            src,
+            tokens: OnceCell::new(),
+            ast: OnceCell::new(),
+        }
+    }
+
+    pub(crate) fn tokens(&self) -> Option<TokenStream> {
+        self.tokens
+            .get_or_init(|| self.src.text.parse::<TokenStream>().ok())
+            .clone()
+    }
+
+    pub(crate) fn parse(&self) -> Result<&syn::File, (usize, &str)> {
+        let res = self.ast.get_or_init(|| {
+            let text = self.src.text.as_str();
+            let plain = !text.starts_with('\u{feff}')
+                && (!text.starts_with("#!") || text.starts_with("#!["));
+            if plain && let Some(tokens) = self.tokens() {
+                return syn::parse2(tokens).map_err(|e| (e.span().start().line, e.to_string()));
+            }
+            self.src.parse()
+        });
+        res.as_ref().map_err(|(line, msg)| (*line, msg.as_str()))
+    }
+
+    pub(crate) fn ast(&self) -> Option<&syn::File> {
+        self.parse().ok()
     }
 }
 

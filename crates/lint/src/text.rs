@@ -1,11 +1,9 @@
 //! Kernel text belongs in the DSL, not in Rust strings.
 
-use std::str::FromStr;
-
 use proc_macro2::{TokenStream, TokenTree};
 
 use crate::Violation;
-use crate::files::Source;
+use crate::files::Parsed;
 use crate::rust::is_test_file;
 
 /// Tokens strings may not hold, and files exempt from this.
@@ -37,11 +35,12 @@ fn literals(tokens: TokenStream, out: &mut Vec<(usize, String)>) {
     }
 }
 
-pub fn check(src: &Source, rule: &Config, out: &mut Vec<Violation>) {
+pub(crate) fn check(parsed: &Parsed, rule: &Config, out: &mut Vec<Violation>) {
+    let src = parsed.src;
     if rule.allow.iter().any(|a| src.path.ends_with(a)) || is_test_file(&src.path) {
         return;
     }
-    let Ok(tokens) = TokenStream::from_str(&src.text) else {
+    let Some(tokens) = parsed.tokens() else {
         return;
     };
     let mut found = Vec::new();

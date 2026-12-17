@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use syn::visit::Visit;
 
-use crate::files::{Source, owner};
+use crate::files::{Parsed, Source, owner};
 use crate::{LIMITS, Violation};
 
 /// Fields or variants a type needs before a copy counts.
@@ -64,42 +64,53 @@ fn allowed(ids: &[String]) -> bool {
     sets.iter().any(|set| ids.iter().all(|id| set.contains(id)))
 }
 
-pub fn check(dirs: &[String], sources: &[Source], out: &mut Vec<Violation>) {
-    let mut groups = Groups::new();
-    for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
-        let Some(file) = src.ast() else {
-            continue;
+#[derive(Default)]
+pub(crate) struct Collector<'a>(Groups<'a>);
+
+impl<'a> Collector<'a> {
+    pub(crate) fn visit(&mut self, parsed: &Parsed<'a>) {
+        let src = parsed.src;
+        if !src.path.ends_with(".rs")
+            || (!src.text.contains("struct") && !src.text.contains("enum"))
+        {
+            return;
+        }
+        let Some(file) = parsed.ast() else {
+            return;
         };
         let mut defs = Defs::default();
         defs.visit_file(file);
         for def in defs.0 {
             let key = (def.kind, def.members.clone());
-            groups.entry(key).or_default().push((src, def));
+            self.0.entry(key).or_default().push((src, def));
         }
     }
-    for list in groups.values() {
-        // Spec files count as one crate.
-        let home = |s: &Source| match stickler_shape::matches(&LIMITS.spec_paths, &s.path) {
-            true => Some("spec_paths"),
-            false => owner(dirs, &s.path),
-        };
-        let mut crates: Vec<Option<&str>> = list.iter().map(|(s, _)| home(s)).collect();
-        crates.sort();
-        crates.dedup();
-        let ids: Vec<String> = list.iter().map(|(s, d)| id(s, d)).collect();
-        if crates.len() < 2 || allowed(&ids) {
-            continue;
-        }
-        for (src, def) in list {
-            let others: Vec<&String> = ids.iter().filter(|i| **i != id(src, def)).collect();
-            let others = others.iter().map(|i| format!("`{i}`")).collect::<Vec<_>>();
-            let message = format!(
-                "`{}` has the same {} as {}: share one type",
-                def.name,
-                def.kind,
-                others.join(", ")
-            );
-            out.push(src.violation(def.line, "type-copy", message));
+
+    pub(crate) fn finish(self, dirs: &[String], out: &mut Vec<Violation>) {
+        for list in self.0.values() {
+            // Spec files count as one crate.
+            let home = |s: &Source| match stickler_shape::matches(&LIMITS.spec_paths, &s.path) {
+                true => Some("spec_paths"),
+                false => owner(dirs, &s.path),
+            };
+            let mut crates: Vec<Option<&str>> = list.iter().map(|(s, _)| home(s)).collect();
+            crates.sort();
+            crates.dedup();
+            let ids: Vec<String> = list.iter().map(|(s, d)| id(s, d)).collect();
+            if crates.len() < 2 || allowed(&ids) {
+                continue;
+            }
+            for (src, def) in list {
+                let others: Vec<&String> = ids.iter().filter(|i| **i != id(src, def)).collect();
+                let others = others.iter().map(|i| format!("`{i}`")).collect::<Vec<_>>();
+                let message = format!(
+                    "`{}` has the same {} as {}: share one type",
+                    def.name,
+                    def.kind,
+                    others.join(", ")
+                );
+                out.push(src.violation(def.line, "type-copy", message));
+            }
         }
     }
 }

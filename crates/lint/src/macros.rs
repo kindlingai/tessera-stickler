@@ -90,7 +90,21 @@ pub fn check(
             continue;
         }
         if macro_dir(dir, &src.path).is_some() {
-            defs.entry(dir).or_default().extend(definitions(src, out));
+            let found = definitions(src, out);
+            if !found.is_empty() {
+                defs.entry(dir).or_default().extend(found);
+            }
+        }
+    }
+    if defs.is_empty() {
+        return;
+    }
+    for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
+        let Some(dir) = owner(dirs, &src.path) else {
+            continue;
+        };
+        if !defs.contains_key(dir) {
+            continue;
         }
         if let Some(tokens) = src.tokens() {
             calls(tokens, counts.entry(dir).or_default());

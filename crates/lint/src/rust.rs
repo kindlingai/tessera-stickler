@@ -8,7 +8,7 @@ use quote::ToTokens;
 use syn::visit::Visit;
 use syn::{Attribute, Item};
 
-use crate::files::Source;
+use crate::files::{Parsed, Source};
 use crate::names::Name;
 use crate::share::TestFile;
 use crate::{LIMITS, Violation};
@@ -164,14 +164,15 @@ pub(crate) fn is_test_file(path: &str) -> bool {
         .is_some_and(|s| s.ends_with("test"))
 }
 
-pub fn check(
-    src: &Source,
+pub(crate) fn check(
+    parsed: &Parsed,
     touched: Option<&BTreeSet<String>>,
     out: &mut Vec<Violation>,
     names: &mut Vec<Name>,
     tests: &mut Vec<TestFile>,
 ) {
-    let file = match src.parse() {
+    let src = parsed.src;
+    let file = match parsed.parse() {
         Ok(f) => f,
         Err((line, msg)) => {
             if touched.is_none_or(|t| t.contains(&src.path)) {

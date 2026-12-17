@@ -8,7 +8,7 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{Attribute, Expr, ImplItem, Item};
 
-use crate::files::{Source, spec_places};
+use crate::files::{Parsed, spec_places};
 use crate::rust::{is_test, is_test_file};
 use crate::{LIMITS, Violation};
 
@@ -106,23 +106,18 @@ fn collect(path: &str, items: &[Item], found: &mut Vec<Func>) {
                 }
             }
             Item::Mod(m) if !skipped(&m.attrs) => {
-                let inner = m.content.iter().flat_map(|(_, i)| i.iter());
-                collect(path, &inner.cloned().collect::<Vec<_>>(), found);
+                if let Some((_, inner)) = &m.content {
+                    collect(path, inner, found);
+                }
             }
             _ => {}
         }
     }
 }
 
-pub fn check(sources: &[Source], out: &mut Vec<Violation>) {
-    let mut found = Vec::new();
-    for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
-        if let Some(file) = src.ast() {
-            collect(&src.path, &file.items, &mut found);
-        }
-    }
+fn finish_fns(found: &[Func], out: &mut Vec<Violation>) {
     let mut groups: HashMap<&[String], Vec<&Func>> = HashMap::new();
-    for f in &found {
+    for f in found {
         groups.entry(&f.skeleton).or_default().push(f);
     }
     let copied =
@@ -206,25 +201,9 @@ impl<'ast> Visit<'ast> for Walk<'_> {
     }
 }
 
-/// Matches and closures of the same shape in `min_places` places.
-pub(crate) fn exprs(sources: &[Source], limits: &Exprs, out: &mut Vec<Violation>) {
-    let mut found = Vec::new();
-    for src in sources
-        .iter()
-        .filter(|s| s.path.ends_with(".rs") && !is_test_file(&s.path))
-    {
-        if let Some(file) = src.ast() {
-            let mut walk = Walk {
-                path: &src.path,
-                limits,
-                found: Vec::new(),
-            };
-            walk.visit_file(file);
-            found.extend(walk.found);
-        }
-    }
+fn finish_exprs(found: &[Found], limits: &Exprs, out: &mut Vec<Violation>) {
     let mut groups: HashMap<&[String], Vec<&Found>> = HashMap::new();
-    for f in &found {
+    for f in found {
         groups.entry(&f.skeleton).or_default().push(f);
     }
     let mut big: Vec<_> = groups
@@ -250,5 +229,38 @@ pub(crate) fn exprs(sources: &[Source], limits: &Exprs, out: &mut Vec<Violation>
                 others.join(", ")
             ),
         });
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Collector {
+    funcs: Vec<Func>,
+    exprs: Vec<Found>,
+}
+
+impl Collector {
+    pub(crate) fn visit(&mut self, parsed: &Parsed, limits: &Exprs) {
+        let src = parsed.src;
+        if !src.path.ends_with(".rs") {
+            return;
+        }
+        let Some(file) = parsed.ast() else {
+            return;
+        };
+        collect(&src.path, &file.items, &mut self.funcs);
+        if !is_test_file(&src.path) {
+            let mut walk = Walk {
+                path: &src.path,
+                limits,
+                found: Vec::new(),
+            };
+            walk.visit_file(file);
+            self.exprs.extend(walk.found);
+        }
+    }
+
+    pub(crate) fn finish(self, limits: &Exprs, out: &mut Vec<Violation>) {
+        finish_fns(&self.funcs, out);
+        finish_exprs(&self.exprs, limits, out);
     }
 }

@@ -6,7 +6,7 @@ use std::path::Path;
 use stickler_findings::Measure;
 
 use crate::files::{
-    Limit, Raises, Source, crate_sources, is_source, owner, raised, touched_crates,
+    Limit, Parsed, Raises, Source, crate_sources, is_source, owner, raised, touched_crates,
 };
 use crate::rust::{inline_tests, is_test_file};
 use crate::{LIMITS, Violation, measure};
@@ -109,14 +109,29 @@ pub(crate) const TESTS: Raises = Raises {
     file: "",
 };
 
+/// Inline test lines in a non-test Rust file.
+pub(crate) fn inline_count(parsed: &Parsed) -> Option<usize> {
+    let src = parsed.src;
+    if !src.path.ends_with(".rs") || is_test_file(&src.path) || !src.text.contains("test") {
+        return None;
+    }
+    parsed.ast().map(|file| inline_tests(src, file).0)
+}
+
 /// Test lines in one file of crate `dir`.
-fn test_code(dir: &str, src: &Source) -> usize {
+fn test_code(dir: &str, src: &Source, cached: Option<&BTreeMap<&str, usize>>) -> usize {
     let rel = src.path.strip_prefix(dir).unwrap_or(&src.path);
     if is_test_file(&src.path) || rel.starts_with("tests/") {
         return src.lines;
     }
-    match src.path.ends_with(".rs").then(|| src.ast()).flatten() {
-        Some(file) => inline_tests(src, file).0,
+    if !src.path.ends_with(".rs") || !src.text.contains("test") {
+        return 0;
+    }
+    if let Some(map) = cached {
+        return map.get(src.path.as_str()).copied().unwrap_or(0);
+    }
+    match src.ast() {
+        Some(file) => inline_tests(src, &file).0,
         None => 0,
     }
 }
@@ -133,8 +148,20 @@ struct Share<'a> {
 pub(crate) fn check_crates(
     dirs: &[String],
     sources: &[Source],
+    limits: (Option<usize>, &[Limit]),
+    touched: Option<&BTreeSet<String>>,
+    out: &mut Vec<Violation>,
+    measures: &mut Vec<Measure>,
+) {
+    check_crates_in(dirs, sources, limits, touched, None, out, measures);
+}
+
+pub(crate) fn check_crates_in(
+    dirs: &[String],
+    sources: &[Source],
     (base, limits): (Option<usize>, &[Limit]),
     touched: Option<&BTreeSet<String>>,
+    cached: Option<&BTreeMap<&str, usize>>,
     out: &mut Vec<Violation>,
     measures: &mut Vec<Measure>,
 ) {
@@ -145,7 +172,7 @@ pub(crate) fn check_crates(
     let mut crates: BTreeMap<&str, Share> = BTreeMap::new();
     for (dir, src) in crate_sources(dirs, sources) {
         let share = crates.entry(dir).or_default();
-        let n = test_code(dir, src);
+        let n = test_code(dir, src, cached);
         share.tests += n;
         share.total += src.lines;
         if n > 0 {

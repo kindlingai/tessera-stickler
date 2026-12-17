@@ -7,7 +7,7 @@ use quote::ToTokens;
 use syn::{Attribute, ImplItem, Item as Syn, Type, UseTree, Visibility};
 
 use crate::Violation;
-use crate::files::{Source, owner};
+use crate::files::{Parsed, owner};
 use crate::rust::{is_test, is_test_file};
 
 /// A public item, and the names its declaration mentions.
@@ -153,8 +153,9 @@ impl Crate {
                     }
                 }
                 Syn::Mod(m) if !skipped(&m.attrs) => {
-                    let inner = m.content.iter().flat_map(|(_, i)| i.iter());
-                    self.collect(path, &inner.cloned().collect::<Vec<_>>());
+                    if let Some((_, inner)) = &m.content {
+                        self.collect(path, inner);
+                    }
                 }
                 Syn::Impl(i) => self.methods(i),
                 Syn::Macro(m) => self.invoked(&m.mac, m.ident.as_ref()),
@@ -205,31 +206,6 @@ pub(crate) fn is_target(rel: &str) -> bool {
     dirs.iter().any(|d| rel.starts_with(d)) || rel == "src/main.rs"
 }
 
-fn read<'a>(dirs: &'a [String], sources: &'a [Source]) -> BTreeMap<&'a str, Crate> {
-    let mut crates: BTreeMap<&str, Crate> = BTreeMap::new();
-    for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
-        let Some(dir) = owner(dirs, &src.path) else {
-            continue;
-        };
-        let Some(tokens) = src.tokens() else {
-            continue;
-        };
-        let rel = &src.path[dir.len()..];
-        let c = crates.entry(dir).or_default();
-        c.has_lib |= rel == "src/lib.rs";
-        idents(tokens.clone(), &mut c.all);
-        if is_target(rel) {
-            idents(tokens, &mut c.targets);
-        } else if rel.starts_with("src/")
-            && !is_test_file(rel)
-            && let Some(file) = src.ast()
-        {
-            c.collect(&src.path, &file.items);
-        }
-    }
-    crates
-}
-
 /// Names reached from the items other crates use.
 fn reached(c: &Crate, outside: impl Fn(&str) -> bool) -> HashSet<&str> {
     let mut by_name: HashMap<&str, Vec<&Item>> = HashMap::new();
@@ -265,38 +241,68 @@ fn reached(c: &Crate, outside: impl Fn(&str) -> bool) -> HashSet<&str> {
     used
 }
 
-pub fn check(dirs: &[String], sources: &[Source], out: &mut Vec<Violation>) {
-    let crates = read(dirs, sources);
-    let mut users: HashMap<&str, (&str, bool)> = HashMap::new();
-    for (dir, c) in &crates {
-        for name in &c.all {
-            users
-                .entry(name.as_str())
-                .and_modify(|(first, many)| *many |= *first != *dir)
-                .or_insert((*dir, false));
+#[derive(Default)]
+pub(crate) struct Collector<'a>(BTreeMap<&'a str, Crate>);
+
+impl<'a> Collector<'a> {
+    pub(crate) fn visit(&mut self, dirs: &'a [String], parsed: &Parsed<'a>) {
+        let src = parsed.src;
+        if !src.path.ends_with(".rs") {
+            return;
+        }
+        let Some(dir) = owner(dirs, &src.path) else {
+            return;
+        };
+        let Some(tokens) = parsed.tokens() else {
+            return;
+        };
+        let rel = &src.path[dir.len()..];
+        let c = self.0.entry(dir).or_default();
+        c.has_lib |= rel == "src/lib.rs";
+        idents(tokens.clone(), &mut c.all);
+        if is_target(rel) {
+            idents(tokens, &mut c.targets);
+        } else if rel.starts_with("src/")
+            && !is_test_file(rel)
+            && let Some(file) = parsed.ast()
+        {
+            c.collect(&src.path, &file.items);
         }
     }
-    for (dir, c) in &crates {
-        if !c.has_lib {
-            continue;
+
+    pub(crate) fn finish(self, out: &mut Vec<Violation>) {
+        let crates = self.0;
+        let mut users: HashMap<&str, (&str, bool)> = HashMap::new();
+        for (dir, c) in &crates {
+            for name in &c.all {
+                users
+                    .entry(name.as_str())
+                    .and_modify(|(first, many)| *many |= *first != *dir)
+                    .or_insert((*dir, false));
+            }
         }
-        let outside = |name: &str| {
-            c.targets.contains(name)
-                || users
-                    .get(name)
-                    .is_some_and(|&(first, many)| many || first != *dir)
-        };
-        let used = reached(c, outside);
-        for item in c.items.iter().filter(|i| !used.contains(i.name.as_str())) {
-            out.push(Violation {
-                path: item.path.clone(),
-                line: item.line,
-                rule: "unused-pub",
-                message: format!(
-                    "{} `{}` is public but no other crate names it: make it private or remove it",
-                    item.what, item.name
-                ),
-            });
+        for (dir, c) in &crates {
+            if !c.has_lib {
+                continue;
+            }
+            let outside = |name: &str| {
+                c.targets.contains(name)
+                    || users
+                        .get(name)
+                        .is_some_and(|&(first, many)| many || first != *dir)
+            };
+            let used = reached(c, outside);
+            for item in c.items.iter().filter(|i| !used.contains(i.name.as_str())) {
+                out.push(Violation {
+                    path: item.path.clone(),
+                    line: item.line,
+                    rule: "unused-pub",
+                    message: format!(
+                        "{} `{}` is public but no other crate names it: make it private or remove it",
+                        item.what, item.name
+                    ),
+                });
+            }
         }
     }
 }

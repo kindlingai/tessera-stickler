@@ -1,6 +1,6 @@
-use super::{Thin, check};
+use super::{Collector, Thin};
 use crate::audit::workspace::{Dep, Kind, Pkg};
-use crate::files::Source;
+use crate::files::{Parsed, Source};
 
 fn pkg(name: &str, deps: &[(&str, Kind)]) -> Pkg {
     let dep = |(n, kind): &(&str, Kind)| Dep {
@@ -48,8 +48,13 @@ fn run(files: &[(&str, &str)]) -> Vec<(&'static str, String)> {
         min_dev_names: 1,
         min_surface: 4,
     };
+    let pkgs = pkgs();
     let mut out = Vec::new();
-    check(&pkgs(), &sources, &["e/low/".into()], &thin, &mut out);
+    let mut collector = Collector::new(&pkgs);
+    for src in &sources {
+        collector.visit(&Parsed::new(src));
+    }
+    collector.finish(&["e/low/".into()], &thin, &mut out);
     out.into_iter().map(|v| (v.rule, v.message)).collect()
 }
 

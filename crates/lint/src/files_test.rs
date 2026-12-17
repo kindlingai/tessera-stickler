@@ -242,7 +242,7 @@ fn touched_scope_limits_sizes() {
         let (mut out, mut measures, mut names, mut tests) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         check_file(
-            &big,
+            &crate::files::Parsed::new(&big),
             Some(&set(touched)),
             false,
             &mut out,

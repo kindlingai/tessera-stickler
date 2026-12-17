@@ -30,7 +30,7 @@ mod share_test;
 #[cfg(test)]
 mod text_test;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
 use stickler_findings::Measure;
@@ -322,26 +322,36 @@ fn every_rule(
     }
     let sources = files::sources(root)?;
     let dirs = files::crate_dirs(root)?;
+    let pkgs = audit::load(root)?;
     let crates = scope.map(|t| files::affected_crates(&dirs, t));
     let (mut names, mut tests) = (Vec::new(), Vec::new());
+    let mut inline = BTreeMap::new();
+    let mut copies = repo::copies::Collector::default();
+    let mut pass = audit::Pass::new(&dirs, &pkgs, scope, needs.manifests)?;
     for src in &sources {
+        let parsed = files::Parsed::new(src);
         let in_file = scope.is_none_or(|t| t.contains(&src.path));
         let in_crate = crates
             .as_ref()
             .is_none_or(|c| files::owner(&dirs, &src.path).is_some_and(|d| c.contains(d)));
         if in_file && let Some(line) = stickler_shape::conflict(&src.text) {
             found.push(src.violation(line, "conflict", CONFLICT.into()));
-            continue;
+        } else {
+            check_file(
+                &parsed,
+                scope,
+                in_crate,
+                &mut found,
+                &mut measures,
+                &mut names,
+                &mut tests,
+            );
         }
-        check_file(
-            src,
-            scope,
-            in_crate,
-            &mut found,
-            &mut measures,
-            &mut names,
-            &mut tests,
-        );
+        if let Some(n) = share::inline_count(&parsed) {
+            inline.insert(src.path.as_str(), n);
+        }
+        copies.visit(&parsed);
+        pass.visit(&parsed);
     }
     share::check(&dirs, &sources, &tests, scope, &mut found);
     names::check(&dirs, &names, &mut found);
@@ -349,19 +359,31 @@ fn every_rule(
     files::check_crates(&dirs, &sources, scope, &mut found, &mut measures);
     files::check_limits(&LIMITS.line_limits, files::LINES, &measures, &mut found);
     files::check_limits(&LIMITS.file_limits, files::FILES, &measures, &mut found);
-    let tests = (
+    let test_cfg = (
         LIMITS.max_crate_test_percent,
         LIMITS.crate_test_limits.as_slice(),
     );
-    share::check_crates(&dirs, &sources, tests, scope, &mut found, &mut measures);
+    share::check_crates_in(
+        &dirs,
+        &sources,
+        test_cfg,
+        scope,
+        Some(&inline),
+        &mut found,
+        &mut measures,
+    );
     files::check_limits(
         &LIMITS.crate_test_limits,
         share::TESTS,
         &measures,
         &mut found,
     );
+    let (mut copies_out, mut audit_out) = (Vec::new(), Vec::new());
+    copies.finish(&dirs, &mut copies_out);
+    pass.finish(&mut audit_out);
+    drop((names, tests, inline, pkgs));
     runs::check(&sources, scope, &mut found);
-    repo::copies::check(&dirs, &sources, &mut found);
+    found.extend(copies_out);
     if needs.revisions {
         repo::revisions::check(root, &sources, &mut found);
     }
@@ -371,7 +393,7 @@ fn every_rule(
     if needs.maps {
         check_maps(root, &mut found)?;
     }
-    audit::check(root, &dirs, &sources, scope, needs.manifests, &mut found)?;
+    found.extend(audit_out);
     if let Some(set) = touched {
         keep_notes(&dirs, set, &mut found);
     }
@@ -417,7 +439,7 @@ fn report(found: &[Violation], measures: Vec<Measure>) -> stickler_findings::Rep
 }
 
 pub(crate) fn check_file(
-    src: &files::Source,
+    parsed: &files::Parsed,
     touched: Option<&BTreeSet<String>>,
     in_crate: bool,
     out: &mut Vec<Violation>,
@@ -425,6 +447,7 @@ pub(crate) fn check_file(
     names: &mut Vec<names::Name>,
     tests: &mut Vec<share::TestFile>,
 ) {
+    let src = parsed.src;
     let base = LIMITS.max_file_lines;
     let max = files::raised(
         &LIMITS.line_limits,
@@ -445,9 +468,9 @@ pub(crate) fn check_file(
         comments::check(src, is_rust, out);
     }
     if is_rust {
-        rust::check(src, touched, out, names, tests);
+        rust::check(parsed, touched, out, names, tests);
         if in_file {
-            text::check(src, &LIMITS.kernel_text, out);
+            text::check(parsed, &LIMITS.kernel_text, out);
         }
     } else {
         kernel::check(src, names);

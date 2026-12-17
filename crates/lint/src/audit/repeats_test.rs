@@ -1,16 +1,19 @@
-use super::repeats::{Exprs, check, exprs};
-use crate::files::{Source, spec_places};
+use super::repeats::{Collector, Exprs};
+use crate::files::{Parsed, Source, spec_places};
 
 fn flagged(files: &[(&str, &str)]) -> Vec<String> {
     let sources: Vec<Source> = files.iter().map(|(p, t)| Source::new(*p, *t)).collect();
     let mut out = Vec::new();
-    check(&sources, &mut out);
     let limits = Exprs {
         min_tokens: 24,
         min_paths: 2,
         min_places: 3,
     };
-    exprs(&sources, &limits, &mut out);
+    let mut collector = Collector::default();
+    for src in &sources {
+        collector.visit(&Parsed::new(src), &limits);
+    }
+    collector.finish(&limits, &mut out);
     out.into_iter().map(|v| v.path).collect()
 }
 

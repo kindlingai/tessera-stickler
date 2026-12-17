@@ -1,6 +1,6 @@
-use super::check;
+use super::Collector;
 use crate::audit::workspace::Pkg;
-use crate::files::Source;
+use crate::files::{Parsed, Source};
 
 fn pkg(name: &str, dir: &str) -> Pkg {
     Pkg {
@@ -22,7 +22,9 @@ fn flagged(path: &str, text: &str) -> Vec<String> {
         pkg("b-c", "x/b/"),
         pkg("cal", "tools/calibrate/"),
     ];
-    check(&pkgs, &[src], None, &mut out);
+    let mut collector = Collector::new(&pkgs, None);
+    collector.visit(&Parsed::new(&src));
+    collector.finish(&mut out);
     out.into_iter().map(|v| v.message).collect()
 }
 
@@ -65,8 +67,13 @@ fn folders_share_names() {
         Source::new("x/a/tests/m/mod.rs", "use a::run;\n"),
         Source::new("x/a/tests/m/t.rs", text),
     ];
+    let pkgs = [pkg("a", "x/a/")];
     let mut out = Vec::new();
-    check(&[pkg("a", "x/a/")], &files, None, &mut out);
+    let mut collector = Collector::new(&pkgs, None);
+    for src in &files {
+        collector.visit(&Parsed::new(src));
+    }
+    collector.finish(&mut out);
     assert!(out.is_empty());
 }
 

@@ -12,7 +12,6 @@ use crate::calls::{self, Scan};
 pub struct Source {
     pub text: String,
     scan: OnceCell<Scan>,
-    tree: OnceCell<Option<syn::File>>,
 }
 
 pub struct Krate {
@@ -261,8 +260,8 @@ impl Repo {
         for path in &files {
             if path.ends_with(".rs") {
                 let text = std::fs::read_to_string(root.join(path)).unwrap_or_default();
-                let (scan, tree) = (OnceCell::new(), OnceCell::new());
-                sources.insert(path.clone(), Source { text, scan, tree });
+                let scan = OnceCell::new();
+                sources.insert(path.clone(), Source { text, scan });
             }
             if let Some(k) = path.strip_suffix("Cargo.toml") {
                 let text = std::fs::read_to_string(root.join(path)).unwrap_or_default();
@@ -326,11 +325,9 @@ impl Repo {
         Some(s.scan.get_or_init(|| calls::scan(&s.text)))
     }
 
-    pub fn tree(&self, file: &str) -> Option<&syn::File> {
+    pub fn tree(&self, file: &str) -> Option<syn::File> {
         let s = self.sources.get(file)?;
-        s.tree
-            .get_or_init(|| syn::parse_file(&s.text).ok())
-            .as_ref()
+        syn::parse_file(&s.text).ok()
     }
 
     /// The deepest crate holding `file`.
@@ -385,8 +382,9 @@ impl Repo {
                     let name = m.ident.to_string();
                     let mut path = here.clone();
                     path.push(name.clone());
+                    let loaded;
                     let (kid_file, inner) = match &m.content {
-                        Some((_, inner)) => (file.to_string(), inner.clone()),
+                        Some((_, inner)) => (file.to_string(), inner.as_slice()),
                         None => {
                             let Some(f) = self.kid_file(file, &name, &m.attrs) else {
                                 continue;
@@ -394,7 +392,8 @@ impl Repo {
                             let Some(tree) = self.tree(&f) else {
                                 continue;
                             };
-                            (f, tree.items.clone())
+                            loaded = tree;
+                            (f, loaded.items.as_slice())
                         }
                     };
                     let kid = mods.len();
@@ -403,7 +402,7 @@ impl Repo {
                         .items
                         .push(item(name, Kind::Mod, &kid_file, m.ident.span()));
                     mods.push(Module::new(path, &kid_file));
-                    self.fill(k, mods, kid, &inner, &kid_file);
+                    self.fill(k, mods, kid, inner, &kid_file);
                 }
                 syn::Item::Use(u) if !matches!(u.vis, syn::Visibility::Inherited) => {
                     let mut leaves = Vec::new();
