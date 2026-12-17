@@ -73,9 +73,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, platform: linux-x64 }
-          - { os: ubuntu-24.04-arm, platform: linux-arm64 }
-          - { os: macos-15, platform: darwin-arm64 }
+          - { os: ubuntu-latest, platform: linux-x64, features: "cuda,rocm" }
+          - { os: ubuntu-24.04-arm, platform: linux-arm64, features: "cuda" }
+          - { os: macos-15, platform: darwin-arm64, features: "" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -83,7 +83,8 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.tag }}
       - uses: dtolnay/rust-toolchain@1.99.1
-      - run: cargo build --release --locked
+      # Simcheck embeds on a GPU when its runtime loads, else on the CPU.
+      - run: cargo build --release --locked -p stickler --features "${{ matrix.features }}"
       - name: Zip the binary
         run: |
           set -euo pipefail

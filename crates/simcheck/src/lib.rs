@@ -21,9 +21,14 @@ mod windows_test;
 use anyhow::{Context, Result, bail};
 use cache::{Cache, key};
 use pairs::{Allow, near};
+use rayon::prelude::*;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use tessera_bundle::Overrides;
+use tessera_engine::progress::Progress;
+use tessera_tasks::Threaded;
+use tessera_tasks::api::Embed;
 use windows::{Window, cut};
 
 const USAGE: &str = "usage: stickler simcheck fetch <model_dir>
@@ -61,8 +66,34 @@ fn settings() -> Result<(PathBuf, Settings)> {
     Ok((root, toml::from_str(&text)?))
 }
 
-/// Texts per call to the model, and per progress line.
+/// Texts per progress line, sent as four calls at once.
 const BATCH: usize = 64;
+/// Texts per call, the embedder's launch rows.
+const ROWS: usize = 16;
+
+/// The weights in `dir`, on the GPU when one loads.
+fn open(dir: &Path) -> Result<Threaded> {
+    let settings = tessera_frontend_settings::read();
+    Threaded::open(
+        dir.into(),
+        settings,
+        Overrides::default(),
+        Progress::default(),
+    )
+    .map_err(|e| anyhow::anyhow!("loading the model; run `fetch` first: {e}"))
+}
+
+/// The embedding of each text, in order.
+fn vectors(m: &Threaded, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
+    let call = |c: &[&str]| {
+        let owned: Vec<String> = c.iter().map(|t| (*t).to_string()).collect();
+        m.embed(&owned)
+            .map(|e| e.vectors)
+            .map_err(|e| anyhow::anyhow!("{e}"))
+    };
+    let parts: Result<Vec<_>> = texts.par_chunks(ROWS).map(call).collect();
+    Ok(parts?.into_iter().flatten().collect())
+}
 
 fn git(root: &Path, args: &[&str]) -> Result<String> {
     let out = Command::new("git").args(args).current_dir(root).output()?;
@@ -127,11 +158,11 @@ fn embed(
     missing.dedup();
     eprintln!("{} windows, {} to embed", wins.len(), missing.len());
     if !missing.is_empty() {
-        let m = eg2cpu::Model::load(model).context("loading the model; run `fetch` first")?;
+        let m = open(model)?;
         let start = std::time::Instant::now();
         for (i, chunk) in missing.chunks(BATCH).enumerate() {
-            for (t, out) in chunk.iter().zip(m.embed_batch(chunk)?) {
-                cache.insert(key(t), out.embedding);
+            for (t, out) in chunk.iter().zip(vectors(&m, chunk)?) {
+                cache.insert(key(t), out);
             }
             let done = (i * BATCH + chunk.len()).min(missing.len());
             let pct = done * 100 / missing.len();

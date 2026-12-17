@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+cuda = ["stickler-simcheck/cuda"]
+rocm = ["stickler-simcheck/rocm"]
+
 [dependencies]
 stickler-check.workspace = true
 stickler-lint.workspace = true
