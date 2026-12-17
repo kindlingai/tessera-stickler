@@ -21,7 +21,7 @@ use std::path::Path;
 use stickler_findings::Level;
 use syn::Item;
 
-use crate::files::{Source, owner};
+use crate::files::{Parsed, owner};
 use crate::rust::{is_test, is_test_file};
 use crate::{LIMITS, Violation};
 use unused::exported;
@@ -71,29 +71,136 @@ fn merged(pkgs: &[workspace::Pkg]) -> Result<Vec<Vec<String>>, String> {
     Ok([core, front].into_iter().filter(|g| g.len() > 1).collect())
 }
 
-pub fn check(
-    root: &Path,
-    dirs: &[String],
-    sources: &[Source],
-    touched: Option<&BTreeSet<String>>,
+pub(crate) fn load(root: &Path) -> Result<Vec<workspace::Pkg>, String> {
+    workspace::load(root)
+}
+
+type ClashMap<'a> = BTreeMap<String, Vec<(&'a str, &'a str, usize)>>;
+
+pub(crate) struct Clashes<'a> {
+    groups: Vec<Vec<String>>,
+    found: Vec<ClashMap<'a>>,
+}
+
+impl<'a> Clashes<'a> {
+    pub(crate) fn new(groups: Vec<Vec<String>>) -> Self {
+        let found = vec![BTreeMap::new(); groups.len()];
+        Self { groups, found }
+    }
+
+    pub(crate) fn visit(&mut self, dirs: &'a [String], parsed: &Parsed<'a>) {
+        let src = parsed.src;
+        if self.groups.is_empty()
+            || !src.path.ends_with(".rs")
+            || !src.text.contains("macro_export")
+        {
+            return;
+        }
+        let Some(dir) = owner(dirs, &src.path) else {
+            return;
+        };
+        let rel = &src.path[dir.len()..];
+        if !rel.starts_with("src/") || rel.starts_with("src/bin/") || is_test_file(rel) {
+            return;
+        }
+        let mut names = None;
+        for (group, found) in self.groups.iter().zip(&mut self.found) {
+            if !group.iter().any(|g| g == dir) {
+                continue;
+            }
+            let list = names.get_or_insert_with(|| {
+                let mut out = Vec::new();
+                if let Some(file) = parsed.ast() {
+                    macros(&file.items, &mut out);
+                }
+                out
+            });
+            for (name, line) in list.iter() {
+                found
+                    .entry(name.clone())
+                    .or_default()
+                    .push((dir, &src.path, *line));
+            }
+        }
+    }
+
+    pub(crate) fn finish(self, out: &mut Vec<Violation>) {
+        for found in &self.found {
+            for (name, places) in found {
+                for &(dir, path, line) in places {
+                    let Some(&(_, other, at)) = places.iter().find(|p| p.0 != dir) else {
+                        continue;
+                    };
+                    out.push(Violation {
+                        path: path.to_string(),
+                        line,
+                        rule: "macro-clash",
+                        message: format!(
+                            "`{name}!` is also exported at {other}:{at}, and `tessera-publish` \
+                             merges both crates into one: rename one of them"
+                        ),
+                    });
+                }
+            }
+        }
+    }
+}
+
+pub(crate) struct Pass<'a> {
+    dirs: &'a [String],
+    pkgs: &'a [workspace::Pkg],
     manifests: bool,
-    out: &mut Vec<Violation>,
-) -> Result<(), String> {
-    let pkgs = workspace::load(root)?;
-    if manifests {
-        layers::check(&pkgs, &LIMITS.layers, &LIMITS.layer_allow, out);
-        layers::facade(&pkgs, &LIMITS.facade, out);
-        layers::placement(&pkgs, &LIMITS.layers, LIMITS.placement_gap, out);
+    deps: deps::Collector<'a>,
+    unused: unused::Collector<'a>,
+    clashes: Clashes<'a>,
+    suite: suite::Collector<'a>,
+    repeats: repeats::Collector,
+}
+
+impl<'a> Pass<'a> {
+    pub(crate) fn new(
+        dirs: &'a [String],
+        pkgs: &'a [workspace::Pkg],
+        touched: Option<&BTreeSet<String>>,
+        manifests: bool,
+    ) -> Result<Self, String> {
+        let groups = if LIMITS.publish_groups {
+            merged(pkgs)?
+        } else {
+            Vec::new()
+        };
+        Ok(Self {
+            dirs,
+            pkgs,
+            manifests,
+            deps: deps::Collector::new(pkgs),
+            unused: unused::Collector::default(),
+            clashes: Clashes::new(groups),
+            suite: suite::Collector::new(pkgs, touched),
+            repeats: repeats::Collector::default(),
+        })
     }
-    deps::check(&pkgs, sources, &LIMITS.layers[0], &LIMITS.thin_edge, out);
-    unused::check(dirs, sources, out);
-    if LIMITS.publish_groups {
-        clashes(dirs, &merged(&pkgs)?, sources, out);
+
+    pub(crate) fn visit(&mut self, parsed: &Parsed<'a>) {
+        self.deps.visit(parsed);
+        self.unused.visit(self.dirs, parsed);
+        self.clashes.visit(self.dirs, parsed);
+        self.suite.visit(parsed);
+        self.repeats.visit(parsed, &LIMITS.repeat_exprs);
     }
-    suite::check(&pkgs, sources, touched, out);
-    repeats::check(sources, out);
-    repeats::exprs(sources, &LIMITS.repeat_exprs, out);
-    Ok(())
+
+    pub(crate) fn finish(self, out: &mut Vec<Violation>) {
+        if self.manifests {
+            layers::check(self.pkgs, &LIMITS.layers, &LIMITS.layer_allow, out);
+            layers::facade(self.pkgs, &LIMITS.facade, out);
+            layers::placement(self.pkgs, &LIMITS.layers, LIMITS.placement_gap, out);
+        }
+        self.deps.finish(&LIMITS.layers[0], &LIMITS.thin_edge, out);
+        self.unused.finish(out);
+        self.clashes.finish(out);
+        self.suite.finish(out);
+        self.repeats.finish(&LIMITS.repeat_exprs, out);
+    }
 }
 
 /// Exported `macro_rules!` names in `items`, with their lines.
@@ -111,55 +218,6 @@ fn macros(items: &[Item], out: &mut Vec<(String, usize)>) {
                 }
             }
             _ => {}
-        }
-    }
-}
-
-/// `groups` holds the crate directories each published crate merges.
-pub(crate) fn clashes(
-    dirs: &[String],
-    groups: &[Vec<String>],
-    sources: &[Source],
-    out: &mut Vec<Violation>,
-) {
-    for group in groups {
-        let mut found: BTreeMap<String, Vec<(&str, &str, usize)>> = BTreeMap::new();
-        for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
-            let Some(dir) = owner(dirs, &src.path).filter(|d| group.iter().any(|g| g == d)) else {
-                continue;
-            };
-            let rel = &src.path[dir.len()..];
-            if !rel.starts_with("src/")
-                || rel.starts_with("src/bin/")
-                || is_test_file(rel)
-                || !src.text.contains("macro_export")
-            {
-                continue;
-            }
-            let Some(file) = src.ast() else {
-                continue;
-            };
-            let mut names = Vec::new();
-            macros(&file.items, &mut names);
-            for (name, line) in names {
-                found.entry(name).or_default().push((dir, &src.path, line));
-            }
-        }
-        for (name, places) in &found {
-            for &(dir, path, line) in places {
-                let Some(&(_, other, at)) = places.iter().find(|p| p.0 != dir) else {
-                    continue;
-                };
-                out.push(Violation {
-                    path: path.to_string(),
-                    line,
-                    rule: "macro-clash",
-                    message: format!(
-                        "`{name}!` is also exported at {other}:{at}, and `tessera-publish` \
-                         merges both crates into one: rename one of them"
-                    ),
-                });
-            }
         }
     }
 }

@@ -1,5 +1,5 @@
-use super::unused::check;
-use crate::files::Source;
+use super::unused::Collector;
+use crate::files::{Parsed, Source};
 
 fn src(path: &str, text: &str) -> Source {
     Source::new(path, text)
@@ -10,7 +10,11 @@ fn flagged(files: &[(&str, &str)]) -> Vec<String> {
     let sources: Vec<Source> = files.iter().map(|(p, t)| src(p, t)).collect();
     let dirs = ["a/".to_string(), "b/".to_string()];
     let mut out = Vec::new();
-    check(&dirs, &sources, &mut out);
+    let mut collector = Collector::default();
+    for src in &sources {
+        collector.visit(&dirs, &Parsed::new(src));
+    }
+    collector.finish(&mut out);
     let quoted = |m: &str| m.split('`').nth(1).unwrap().to_string();
     let mut names: Vec<String> = out.iter().map(|v| quoted(&v.message)).collect();
     names.sort();

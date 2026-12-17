@@ -9,7 +9,7 @@ use proc_macro2::{Spacing, TokenStream, TokenTree};
 use syn::visit::Visit;
 
 use super::workspace::Pkg;
-use crate::files::Source;
+use crate::files::{Parsed, Source};
 use crate::rust::{is_test, is_test_file};
 use crate::{LIMITS, Violation};
 
@@ -131,36 +131,49 @@ struct Entry<'a> {
     timed: Option<(usize, String)>,
 }
 
-fn entries<'a>(
+pub(crate) struct Collector<'a> {
     pkgs: &'a [Pkg],
-    sources: &'a [Source],
-    touched: Option<&BTreeSet<String>>,
-) -> Vec<Entry<'a>> {
-    let groups: Option<BTreeSet<String>> = touched.map(|set| {
-        set.iter()
-            .filter_map(|p| home(pkgs, p).map(|(pkg, rel)| group(pkg, rel)))
-            .collect()
-    });
-    let mut found = Vec::new();
-    for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
-        let Some((pkg, rel)) = home(pkgs, &src.path) else {
-            continue;
+    groups: Option<BTreeSet<String>>,
+    all: Vec<Entry<'a>>,
+}
+
+impl<'a> Collector<'a> {
+    pub(crate) fn new(pkgs: &'a [Pkg], touched: Option<&BTreeSet<String>>) -> Self {
+        let groups = touched.map(|set| {
+            set.iter()
+                .filter_map(|p| home(pkgs, p).map(|(pkg, rel)| group(pkg, rel)))
+                .collect()
+        });
+        Self {
+            pkgs,
+            groups,
+            all: Vec::new(),
+        }
+    }
+
+    pub(crate) fn visit(&mut self, parsed: &Parsed<'a>) {
+        let src = parsed.src;
+        if !src.path.ends_with(".rs") {
+            return;
+        }
+        let Some((pkg, rel)) = home(self.pkgs, &src.path) else {
+            return;
         };
         let inside = rel.starts_with("src/") && is_test_file(rel);
         let suite = inside || rel.starts_with("tests/");
         if !suite {
-            continue;
+            return;
         }
         let g = group(pkg, rel);
-        if groups.as_ref().is_some_and(|gs| !gs.contains(&g)) {
-            continue;
+        if self.groups.as_ref().is_some_and(|gs| !gs.contains(&g)) {
+            return;
         }
-        let (Some(tokens), Some(file)) = (src.tokens(), src.ast()) else {
-            continue;
+        let (Some(tokens), Some(file)) = (parsed.tokens(), parsed.ast()) else {
+            return;
         };
         let mut tests = Tests::default();
         tests.visit_file(file);
-        found.push(Entry {
+        self.all.push(Entry {
             src,
             pkg,
             group: g,
@@ -171,7 +184,11 @@ fn entries<'a>(
             timed: clock(tokens),
         });
     }
-    found
+
+    pub(crate) fn finish(self, out: &mut Vec<Violation>) {
+        homes(&self.all, self.pkgs, out);
+        timing(&self.all, out);
+    }
 }
 
 /// The names each group of test files uses.
@@ -239,15 +256,4 @@ fn timing(all: &[Entry], out: &mut Vec<Violation>) {
             });
         }
     }
-}
-
-pub fn check(
-    pkgs: &[Pkg],
-    sources: &[Source],
-    touched: Option<&BTreeSet<String>>,
-    out: &mut Vec<Violation>,
-) {
-    let all = entries(pkgs, sources, touched);
-    homes(&all, pkgs, out);
-    timing(&all, out);
 }

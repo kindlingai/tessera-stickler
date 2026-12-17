@@ -1,4 +1,4 @@
-use crate::files::Source;
+use crate::files::{Parsed, Source};
 use crate::text::{Config, check};
 
 fn lines(path: &str, text: &str) -> Vec<usize> {
@@ -8,7 +8,7 @@ fn lines(path: &str, text: &str) -> Vec<usize> {
         allow: vec!["engine/plan/codegen/src/dialect.rs".into()],
     };
     let mut out = Vec::new();
-    check(&src, &rule, &mut out);
+    check(&Parsed::new(&src), &rule, &mut out);
     out.iter().map(|v| v.line).collect()
 }
 

@@ -1,5 +1,5 @@
-use super::{clashes, level};
-use crate::files::Source;
+use super::{Clashes, level};
+use crate::files::{Parsed, Source};
 use stickler_findings::Level;
 
 #[test]
@@ -26,7 +26,11 @@ fn merged_crates_clash() {
     let dirs = ["a/", "b/", "c/"].map(String::from);
     let groups = [vec!["a/".into(), "b/".into()]];
     let mut out = Vec::new();
-    clashes(&dirs, &groups, &sources, &mut out);
+    let mut collector = Clashes::new(groups.to_vec());
+    for src in &sources {
+        collector.visit(&dirs, &Parsed::new(src));
+    }
+    collector.finish(&mut out);
     let found: Vec<_> = out.iter().map(|v| (v.path.as_str(), v.line)).collect();
     assert_eq!(found, [("a/src/lib.rs", 2), ("b/src/form.rs", 3)]);
     assert!(out[0].message.contains("b/src/form.rs:3"));

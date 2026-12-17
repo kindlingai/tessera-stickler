@@ -19,7 +19,7 @@ fn root(tree: &UseTree) -> Option<String> {
 }
 
 /// A `pub use` name of another crate, and its module.
-struct Export {
+pub(crate) struct Export {
     name: String,
     line: usize,
     module: Vec<String>,
@@ -36,15 +36,21 @@ fn module_of(rel: &str) -> Vec<String> {
     segs
 }
 
-/// The `pub use` lines of `crates`, inside module `at`.
-fn reexports(items: &[Item], crates: &BTreeSet<String>, at: &[String], out: &mut Vec<Export>) {
+/// The `pub use` lines of other `crates`, inside module `at`.
+fn reexports(
+    items: &[Item],
+    crates: &BTreeSet<String>,
+    own: &str,
+    at: &[String],
+    out: &mut Vec<Export>,
+) {
     for item in items {
         if attrs_of(item).iter().any(is_test) {
             continue;
         }
         match item {
             Item::Use(u) if matches!(u.vis, Visibility::Public(_)) => {
-                if root(&u.tree).is_some_and(|r| crates.contains(&r)) {
+                if root(&u.tree).is_some_and(|r| r != own && crates.contains(&r)) {
                     let mut found = Vec::new();
                     leaves(&u.tree, &mut found);
                     for i in found {
@@ -57,14 +63,26 @@ fn reexports(items: &[Item], crates: &BTreeSet<String>, at: &[String], out: &mut
                 }
             }
             Item::Mod(m) if m.ident != "testing" => {
-                let inner = m.content.iter().flat_map(|(_, i)| i.iter());
-                let mut path = at.to_vec();
-                path.push(m.ident.to_string());
-                reexports(&inner.cloned().collect::<Vec<_>>(), crates, &path, out);
+                if let Some((_, inner)) = &m.content {
+                    let mut path = at.to_vec();
+                    path.push(m.ident.to_string());
+                    reexports(inner, crates, own, &path, out);
+                }
             }
             _ => {}
         }
     }
+}
+
+pub(crate) fn collect(
+    items: &[Item],
+    crates: &BTreeSet<String>,
+    own: &str,
+    rel: &str,
+) -> Vec<Export> {
+    let mut found = Vec::new();
+    reexports(items, crates, own, &module_of(rel), &mut found);
+    found
 }
 
 /// Names reached through `me`, and the modules globs reach.
@@ -101,27 +119,16 @@ fn reached<'a>(files: &'a [File], me: &Pkg) -> Reach<'a> {
 }
 
 pub fn check(pkgs: &[Pkg], files: &[File], out: &mut Vec<Violation>) {
-    let crates: BTreeSet<String> = pkgs.iter().map(|p| p.name.replace('-', "_")).collect();
     for p in pkgs {
         let used = reached(files, p);
-        let mut others = crates.clone();
-        others.remove(&p.name.replace('-', "_"));
         for f in files
             .iter()
             .filter(|f| f.pkg.name == p.name && !f.code.is_empty() && !is_target(f.rel))
         {
-            if !f.src.text.contains("pub use") {
-                continue;
-            }
-            let Some(file) = f.src.ast() else {
-                continue;
-            };
-            let mut found = Vec::new();
-            reexports(&file.items, &others, &module_of(f.rel), &mut found);
-            for Export { name, line, .. } in found.into_iter().filter(|e| !used.has(e)) {
+            for Export { name, line, .. } in f.exports.iter().filter(|e| !used.has(e)) {
                 out.push(Violation {
                     path: f.src.path.clone(),
-                    line,
+                    line: *line,
                     rule: "reexport",
                     message: format!(
                         "`{name}` is re-exported but no other crate names it through `{}`: make it private or remove it",

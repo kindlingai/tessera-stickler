@@ -14,7 +14,8 @@ use syn::Item;
 use super::workspace::Pkg;
 
 use crate::Violation;
-use crate::files::Source;
+use crate::audit::unused::is_target;
+use crate::files::{Parsed, Source};
 use crate::rust::{attrs_of, is_test, is_test_file};
 pub use edges::Thin;
 
@@ -32,6 +33,7 @@ pub struct File<'a> {
     /// Paths outside tests and `testing` modules.
     pub code: Vec<Named>,
     pub test: Vec<Named>,
+    pub(crate) exports: Vec<reexport::Export>,
 }
 
 fn colons(t: &[TokenTree], i: usize) -> bool {
@@ -149,40 +151,73 @@ fn is_test_path(rel: &str) -> bool {
     dirs.iter().any(|d| rel.starts_with(d)) || is_test_file(rel) || testing
 }
 
-fn files<'a>(pkgs: &'a [Pkg], sources: &'a [Source]) -> Vec<File<'a>> {
-    let mut found = Vec::new();
-    for src in sources.iter().filter(|s| s.path.ends_with(".rs")) {
-        let home = pkgs.iter().filter(|p| src.path.starts_with(&p.dir));
+pub(crate) struct Collector<'a> {
+    pkgs: &'a [Pkg],
+    crates: BTreeSet<String>,
+    files: Vec<File<'a>>,
+}
+
+impl<'a> Collector<'a> {
+    pub(crate) fn new(pkgs: &'a [Pkg]) -> Self {
+        let crates = pkgs.iter().map(|p| p.name.replace('-', "_")).collect();
+        Self {
+            pkgs,
+            crates,
+            files: Vec::new(),
+        }
+    }
+
+    pub(crate) fn visit(&mut self, parsed: &Parsed<'a>) {
+        let src = parsed.src;
+        if !src.path.ends_with(".rs") {
+            return;
+        }
+        let home = self.pkgs.iter().filter(|p| src.path.starts_with(&p.dir));
         let Some(pkg) = home.max_by_key(|p| p.dir.len()) else {
-            continue;
+            return;
         };
         let rel = &src.path[pkg.dir.len()..];
         let (mut code, mut test) = (Vec::new(), Vec::new());
         if is_test_path(rel) {
-            let Some(tokens) = src.tokens() else {
-                continue;
+            let Some(tokens) = parsed.tokens() else {
+                return;
             };
             scan(tokens, &mut test);
         } else if !src.text.contains("test") {
-            let Some(tokens) = src.tokens() else {
-                continue;
+            let Some(tokens) = parsed.tokens() else {
+                return;
             };
             scan(tokens, &mut code);
         } else {
-            let Some(file) = src.ast() else {
-                continue;
+            let Some(file) = parsed.ast() else {
+                return;
             };
             split(&file.items, &mut code, &mut test);
         }
-        found.push(File {
+        let exports = if !code.is_empty() && !is_target(rel) && src.text.contains("pub use") {
+            let own = pkg.name.replace('-', "_");
+            parsed
+                .ast()
+                .map(|file| reexport::collect(&file.items, &self.crates, &own, rel))
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        self.files.push(File {
             pkg,
             src,
             rel,
             code,
             test,
+            exports,
         });
     }
-    found
+
+    pub(crate) fn finish(self, base: &[String], thin: &Thin, out: &mut Vec<Violation>) {
+        edges::check(self.pkgs, &self.files, base, thin, out);
+        testing(self.pkgs, &self.files, out);
+        reexport::check(self.pkgs, &self.files, out);
+    }
 }
 
 /// A test harness: a library without dependents or binaries.
@@ -217,17 +252,4 @@ fn testing(pkgs: &[Pkg], files: &[File], out: &mut Vec<Violation>) {
             }
         }
     }
-}
-
-pub fn check(
-    pkgs: &[Pkg],
-    sources: &[Source],
-    base: &[String],
-    thin: &Thin,
-    out: &mut Vec<Violation>,
-) {
-    let files = files(pkgs, sources);
-    edges::check(pkgs, &files, base, thin, out);
-    testing(pkgs, &files, out);
-    reexport::check(pkgs, &files, out);
 }
