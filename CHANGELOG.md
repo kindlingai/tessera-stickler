@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.31](https://github.com/kindlingai/tessera-stickler/compare/v0.4.30...v0.4.31) (2026-12-17)
+
+
+### Performance
+
+* **lint:** drop per-file AST and token caches after each file ([#72](https://github.com/kindlingai/tessera-stickler/issues/72)) ([ba0cbde](https://github.com/kindlingai/tessera-stickler/commit/ba0cbde843800fff056ec0631a7f6dfe9615c1e9))
+
 ## [0.4.30](https://github.com/kindlingai/tessera-stickler/compare/v0.4.29...v0.4.30) (2026-12-17)
 
 
