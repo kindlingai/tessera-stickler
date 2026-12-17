@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.30](https://github.com/kindlingai/tessera-stickler/compare/v0.4.29...v0.4.30) (2026-12-17)
+
+
+### Features
+
+* **action:** keep the simcheck cache in R2 ([#70](https://github.com/kindlingai/tessera-stickler/issues/70)) ([596290c](https://github.com/kindlingai/tessera-stickler/commit/596290c6844d3ea5f1544e281efba9bf7c58ab3f))
+
 ## [0.4.29](https://github.com/kindlingai/tessera-stickler/compare/v0.4.28...v0.4.29) (2026-12-16)
 
 
