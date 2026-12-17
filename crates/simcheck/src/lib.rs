@@ -5,12 +5,15 @@ mod far;
 mod fetch;
 mod pairs;
 mod report;
+mod server;
 mod windows;
 
 #[cfg(test)]
 mod cache_test;
 #[cfg(test)]
 mod far_test;
+#[cfg(test)]
+mod fetch_test;
 #[cfg(test)]
 mod pairs_test;
 #[cfg(test)]
@@ -61,7 +64,7 @@ fn settings() -> Result<(PathBuf, Settings)> {
     Ok((root, toml::from_str(&text)?))
 }
 
-/// Texts per call to the model, and per progress line.
+/// Texts per progress line, sent as four requests at once.
 const BATCH: usize = 64;
 
 fn git(root: &Path, args: &[&str]) -> Result<String> {
@@ -127,11 +130,11 @@ fn embed(
     missing.dedup();
     eprintln!("{} windows, {} to embed", wins.len(), missing.len());
     if !missing.is_empty() {
-        let m = eg2cpu::Model::load(model).context("loading the model; run `fetch` first")?;
+        let m = server::Server::start(model)?;
         let start = std::time::Instant::now();
         for (i, chunk) in missing.chunks(BATCH).enumerate() {
-            for (t, out) in chunk.iter().zip(m.embed_batch(chunk)?) {
-                cache.insert(key(t), out.embedding);
+            for (t, out) in chunk.iter().zip(m.embed(chunk)?) {
+                cache.insert(key(t), out);
             }
             let done = (i * BATCH + chunk.len()).min(missing.len());
             let pct = done * 100 / missing.len();

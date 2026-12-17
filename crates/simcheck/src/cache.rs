@@ -1,6 +1,6 @@
 //! Embeddings by window text, in shard files merged on save.
 
-use crate::fetch::REVISION;
+use crate::fetch::{REVISION, TESSERA};
 use anyhow::{Result, ensure};
 use half::f16;
 use std::collections::HashMap;
@@ -14,12 +14,9 @@ const F32_MAGIC: &[u8; 8] = b"simck002";
 /// Saving drops entries unused for this long.
 pub(crate) const KEEP_SECS: u64 = 7 * 24 * 60 * 60;
 pub(crate) const SHARDS: u64 = 16;
-/// Keep in step with eg2cpu's `rev` in Cargo.toml.
-const EG2CPU: &str = "a80156abbf8ec2e5a9b85ed0e5ff98454c1aaa09";
-
-/// FNV-1a over the model revisions and the window text.
+/// FNV-1a over the tesserax release, weights revision and window text.
 pub fn key(text: &str) -> u64 {
-    let parts = [EG2CPU.as_bytes(), REVISION.as_bytes(), text.as_bytes()];
+    let parts = [TESSERA.as_bytes(), REVISION.as_bytes(), text.as_bytes()];
     parts
         .iter()
         .flat_map(|p| p.iter())

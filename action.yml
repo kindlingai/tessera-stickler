@@ -59,9 +59,9 @@ inputs:
   simcheck-cache-prefix:
     description: Object key prefix for writes. Shard N goes to <prefix>/<NN>.bin.
     required: false
-    default: simcheck/simck003
+    default: simcheck/eg2-k4
   simcheck-warm-budget:
-    description: Windows to embed in a warm run outside pull requests.
+    description: Windows to embed in a warm run outside pull requests. Empty embeds all.
     required: false
     default: '2000'
 outputs:
@@ -244,8 +244,8 @@ runs:
       if: steps.config.outputs.simcheck == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.config.outputs.cache_dir }}/eg2-text
-        key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
+        path: ${{ steps.config.outputs.cache_dir }}/eg2-tessera
+        key: eg2-tessera-0.8.6-ac98b5925dec74a5ab2f036feb7718d99f56f78f-${{ runner.os }}-${{ runner.arch }}
     - id: eg2_fetch
       if: steps.config.outputs.simcheck == 'true' && steps.eg2.outputs.cache-hit != 'true'
       continue-on-error: true
@@ -253,8 +253,8 @@ runs:
       env:
         CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
       run: |
-        mkdir -p "$CACHE_DIR/eg2-text"
-        stickler simcheck fetch "$CACHE_DIR/eg2-text"
+        mkdir -p "$CACHE_DIR/eg2-tessera"
+        stickler simcheck fetch "$CACHE_DIR/eg2-tessera"
     - if: >
         !cancelled() &&
         steps.config.outputs.simcheck == 'true' &&
@@ -264,8 +264,8 @@ runs:
       continue-on-error: true
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.config.outputs.cache_dir }}/eg2-text
-        key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
+        path: ${{ steps.config.outputs.cache_dir }}/eg2-tessera
+        key: eg2-tessera-0.8.6-ac98b5925dec74a5ab2f036feb7718d99f56f78f-${{ runner.os }}-${{ runner.arch }}
     # Embeddings keyed by window text, in shard files. Main uploads fresh copies.
     - id: simcheck_get
       if: >
@@ -297,7 +297,7 @@ runs:
         json="$RUNNER_TEMP/checks/simcheck.json"
         if [ -n "$BASE_REF" ]; then
           # A pull request stops at the limit and reports simcheck as skipped.
-          set -- stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$json" "origin/$BASE_REF" --budget 300
+          set -- stickler simcheck check "$CACHE_DIR/eg2-tessera" "$CACHE_DIR/simcheck" "$json" "origin/$BASE_REF" --budget 300
           if [ "$SECONDS_LIMIT" -gt 0 ]; then
             set -- timeout "$SECONDS_LIMIT" "$@"
           fi
@@ -311,7 +311,7 @@ runs:
           fi
           exit "$status"
         else
-          stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks/simcheck.json" --warm --budget "$WARM_BUDGET"
+          stickler simcheck check "$CACHE_DIR/eg2-tessera" "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks/simcheck.json" --warm ${WARM_BUDGET:+--budget "$WARM_BUDGET"}
         fi
     # A failed upload fails the job. Pull requests never upload.
     # A failed download would overwrite fuller remote shards.

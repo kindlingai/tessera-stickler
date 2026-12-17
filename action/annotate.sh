@@ -85,7 +85,7 @@ if [ "${STYLE_OUTCOME:-}" = failure ]; then
 fi
 
 if [ "${EG2_FETCH_OUTCOME:-}" = failure ]; then
-    emit_error "stickler simcheck" "Failed to fetch EmbeddingGemma model"
+    emit_error "stickler simcheck" "Failed to fetch tesserax and the EmbeddingGemma weights"
 fi
 if [ "${SIMCHECK_OUTCOME:-}" = failure ]; then
     emit_report "$checks_dir/simcheck.json" simcheck false
