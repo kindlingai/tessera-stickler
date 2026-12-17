@@ -16,6 +16,8 @@ const PATIENCE: Duration = Duration::from_secs(300);
 
 pub(crate) struct Server {
     child: Child,
+    /// Fresh connections only. The server closes idle ones.
+    agent: ureq::Agent,
     url: String,
     port_file: PathBuf,
 }
@@ -33,6 +35,7 @@ impl Server {
             .context("starting tesserax; run `fetch` first")?;
         let mut s = Self {
             child,
+            agent: ureq::AgentBuilder::new().max_idle_connections(0).build(),
             url: String::new(),
             port_file,
         };
@@ -57,7 +60,9 @@ impl Server {
         let body = json!({"model": MODEL, "input": texts}).to_string();
         let start = Instant::now();
         let reply = loop {
-            let sent = ureq::post(&self.url)
+            let sent = self
+                .agent
+                .post(&self.url)
                 .set("content-type", "application/json")
                 .send_string(&body);
             match sent {
