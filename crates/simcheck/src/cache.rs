@@ -1,6 +1,6 @@
 //! Embeddings by window text, in shard files merged on save.
 
-use crate::fetch::{REVISION, TESSERA};
+use crate::fetch::REVISION;
 use anyhow::{Result, ensure};
 use half::f16;
 use std::collections::HashMap;
@@ -14,7 +14,10 @@ const F32_MAGIC: &[u8; 8] = b"simck002";
 /// Saving drops entries unused for this long.
 pub(crate) const KEEP_SECS: u64 = 7 * 24 * 60 * 60;
 pub(crate) const SHARDS: u64 = 16;
-/// FNV-1a over the tesserax release, weights revision and window text.
+/// The tessera release in Cargo.toml. Bump both together.
+const TESSERA: &str = "0.8.6";
+
+/// FNV-1a over the tessera release, weights revision and window text.
 pub fn key(text: &str) -> u64 {
     let parts = [TESSERA.as_bytes(), REVISION.as_bytes(), text.as_bytes()];
     parts

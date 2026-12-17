@@ -6,6 +6,11 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# GPU backends for the embedder, used when the GPU loads.
+cuda = ["tessera-tasks/cuda"]
+rocm = ["tessera-tasks/rocm"]
+
 [dependencies]
 anyhow = "1"
 half = "2"
@@ -13,7 +18,10 @@ stickler-findings.workspace = true
 stickler-shape.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tessera-bundle = { workspace = true }
+tessera-engine = { workspace = true }
+tessera-frontend-settings = { workspace = true }
+tessera-tasks = { workspace = true }
 toml = "0.8"
 rayon = "1"
-sha2 = "0.10"
 ureq = "2"

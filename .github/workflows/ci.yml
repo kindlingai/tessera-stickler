@@ -62,7 +62,7 @@ jobs:
         id: eg2
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/eg2-tessera
-          key: eg2-tessera-0.8.6-ac98b5925dec74a5ab2f036feb7718d99f56f78f-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/eg2-k4
+          key: eg2-k4-ac98b5925dec74a5ab2f036feb7718d99f56f78f
       - if: matrix.os == 'ubuntu-latest' && steps.eg2.outputs.cache-hit != 'true'
-        run: ./target/release/stickler simcheck fetch "$RUNNER_TEMP/eg2-tessera"
+        run: ./target/release/stickler simcheck fetch "$RUNNER_TEMP/eg2-k4"

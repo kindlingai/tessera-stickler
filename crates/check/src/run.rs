@@ -34,7 +34,7 @@ impl Dirs {
         Self {
             root: root.to_path_buf(),
             spacy: base.join("spacy"),
-            eg2: base.join("eg2-tessera"),
+            eg2: base.join("eg2-k4"),
             cache: base.join("simcheck"),
             out: own.join("reports"),
             simcheck_seconds: None,
@@ -213,7 +213,8 @@ pub fn style(dirs: &Dirs, changes: &Changes) -> Result<Report, String> {
 }
 
 pub(crate) fn simcheck(dirs: &Dirs, changes: &Changes) -> Result<Report, String> {
-    if !dirs.eg2.join("tesserax").exists() || !dirs.eg2.join("recipes").exists() {
+    if !dirs.eg2.join("config.json").exists() || !dirs.eg2.join("exlr8-vocab.safetensors").exists()
+    {
         let why = format!(
             "no EmbeddingGemma model in {}: {FETCH}",
             dirs.short(&dirs.eg2)

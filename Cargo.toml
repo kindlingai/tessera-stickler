@@ -17,9 +17,11 @@ stickler-shape = { path = "crates/shape" }
 stickler-simcheck = { path = "crates/simcheck" }
 stickler-style = { path = "crates/style" }
 # One tessera revision for every tessera crate.
-tessera-frontend-settings = { git = "https://github.com/kindlingai/tessera", rev = "e46cd725bd24e416a929fe5e07ce4d3dd97baaff" }
-tessera-tasks = { git = "https://github.com/kindlingai/tessera", rev = "e46cd725bd24e416a929fe5e07ce4d3dd97baaff" }
-tessera-testkit = { git = "https://github.com/kindlingai/tessera", rev = "e46cd725bd24e416a929fe5e07ce4d3dd97baaff" }
+tessera-bundle = { git = "https://github.com/kindlingai/tessera", rev = "7f62b0cd536cba9ace1eaebb4568c759e6fc24ad" }
+tessera-engine = { git = "https://github.com/kindlingai/tessera", rev = "7f62b0cd536cba9ace1eaebb4568c759e6fc24ad" }
+tessera-frontend-settings = { git = "https://github.com/kindlingai/tessera", rev = "7f62b0cd536cba9ace1eaebb4568c759e6fc24ad" }
+tessera-tasks = { git = "https://github.com/kindlingai/tessera", rev = "7f62b0cd536cba9ace1eaebb4568c759e6fc24ad" }
+tessera-testkit = { git = "https://github.com/kindlingai/tessera", rev = "7f62b0cd536cba9ace1eaebb4568c759e6fc24ad" }
 
 [profile.release]
 lto = "thin"
