@@ -31,7 +31,7 @@ fn refuses_false_maps() {
     let context = atlas.context("add-thing").unwrap();
     assert!(context.contains("macro_rules! rule"), "{context}");
     let each =
-        "}]\neach = [{ of = \"tessera_bundle::arch::ARCHES\", has = \"tessera_parity::Spec\" }]";
+        "}]\neach = [{ of = \"tessera_bundle_core::arch::ARCHES\", has = \"tessera_parity::Spec\" }]";
     let cases = [
         ("rule!", "rule_x!", "names no item"),
         ("kernels/src/cast.rs", "kernels/src/lib.rs", "calls neither"),
