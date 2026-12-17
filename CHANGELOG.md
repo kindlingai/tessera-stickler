@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.32](https://github.com/kindlingai/tessera-stickler/compare/v0.4.31...v0.4.32) (2026-12-17)
+
+
+### Features
+
+* **simcheck:** embed with tessera 0.8.6 and K4 weights ([#74](https://github.com/kindlingai/tessera-stickler/issues/74)) ([b153c77](https://github.com/kindlingai/tessera-stickler/commit/b153c773ae947e8a8139750c359f7eebb41ee217))
+
 ## [0.4.31](https://github.com/kindlingai/tessera-stickler/compare/v0.4.30...v0.4.31) (2026-12-17)
 
 
