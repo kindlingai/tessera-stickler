@@ -31,6 +31,39 @@ inputs:
     description: Path to an existing stickler binary, skipping download and cache.
     required: false
     default: ''
+  simcheck-cache-url:
+    description: >
+      Public HTTPS URL of the simcheck embedding cache, read before simcheck.
+      Shard N is <url>/<NN>.bin, 00 to 0f. Empty runs without a remote cache.
+    required: false
+    default: ''
+  simcheck-cache-endpoint:
+    description: >
+      S3 API endpoint URL for writing the cache, such as
+      https://<account>.r2.cloudflarestorage.com. Main writes it when all four
+      simcheck-cache write inputs are set.
+    required: false
+    default: ''
+  simcheck-cache-bucket:
+    description: Bucket for writing the simcheck cache.
+    required: false
+    default: ''
+  simcheck-cache-access-key-id:
+    description: Access key ID for writing the simcheck cache.
+    required: false
+    default: ''
+  simcheck-cache-secret-access-key:
+    description: Secret access key for writing the simcheck cache.
+    required: false
+    default: ''
+  simcheck-cache-prefix:
+    description: Object key prefix for writes. Shard N goes to <prefix>/<NN>.bin.
+    required: false
+    default: simcheck/simck003
+  simcheck-warm-budget:
+    description: Windows to embed in a warm run outside pull requests.
+    required: false
+    default: '2000'
 outputs:
   review:
     description: Space-separated lint-<rule> labels for new size breaches.
@@ -233,15 +266,19 @@ runs:
       with:
         path: ${{ steps.config.outputs.cache_dir }}/eg2-text
         key: eg2-text-914f7f89142e33e77833254d9c9b90c3cef7303b
-    # Embeddings keyed by window text, in shard files. Main saves fresh copies.
-    - if: >
+    # Embeddings keyed by window text, in shard files. Main uploads fresh copies.
+    - id: simcheck_get
+      if: >
         steps.config.outputs.simcheck == 'true' &&
-        (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success')
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ steps.config.outputs.cache_dir }}/simcheck
-        key: simcheck2-${{ github.run_id }}
-        restore-keys: simcheck2-
+        (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success') &&
+        inputs.simcheck-cache-url != ''
+      continue-on-error: true
+      shell: sh
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
+        CACHE_URL: ${{ inputs.simcheck-cache-url }}
+      run: '"$ACTION_PATH/action/simcheck-cache.sh" get "$CACHE_URL" "$CACHE_DIR/simcheck"'
     # Pull requests embed changed files and 300 other windows without writing cache.
     # Pushes to main fill the cache, and never fail.
     - id: simcheck
@@ -254,6 +291,7 @@ runs:
         BASE_REF: ${{ github.base_ref }}
         CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
         SECONDS_LIMIT: ${{ steps.config.outputs.seconds }}
+        WARM_BUDGET: ${{ inputs.simcheck-warm-budget }}
       run: |
         mkdir -p "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks"
         json="$RUNNER_TEMP/checks/simcheck.json"
@@ -273,35 +311,29 @@ runs:
           fi
           exit "$status"
         else
-          stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks/simcheck.json" --warm --budget 2000
+          stickler simcheck check "$CACHE_DIR/eg2-text" "$CACHE_DIR/simcheck" "$RUNNER_TEMP/checks/simcheck.json" --warm --budget "$WARM_BUDGET"
         fi
+    # A failed upload fails the job. Pull requests never upload.
+    # A failed download would overwrite fuller remote shards.
     - if: >
         !cancelled() &&
         steps.config.outputs.simcheck == 'true' &&
         (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success') &&
         (steps.simcheck.outcome == 'success' || steps.simcheck.outcome == 'failure') &&
-        github.ref == 'refs/heads/main'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ steps.config.outputs.cache_dir }}/simcheck
-        key: simcheck2-${{ github.run_id }}
-    # Each save on main is a new key. Older keys on main only take space
-    # and push other caches past the repository limit.
-    - if: >
-        !cancelled() &&
-        steps.config.outputs.simcheck == 'true' &&
-        (steps.eg2.outputs.cache-hit == 'true' || steps.eg2_fetch.outcome == 'success') &&
-        (steps.simcheck.outcome == 'success' || steps.simcheck.outcome == 'failure') &&
-        github.ref == 'refs/heads/main'
-      shell: bash
+        steps.simcheck_get.outcome != 'failure' &&
+        github.ref == 'refs/heads/main' && github.base_ref == '' &&
+        inputs.simcheck-cache-endpoint != '' && inputs.simcheck-cache-bucket != '' &&
+        inputs.simcheck-cache-access-key-id != '' && inputs.simcheck-cache-secret-access-key != ''
+      shell: sh
       env:
-        GH_TOKEN: ${{ github.token }}
-        KEEP: simcheck2-${{ github.run_id }}
-      # Nothing goes unless this run's copy saved.
-      run: >
-        gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key simcheck2- --limit 100
-        --json id,key --jq "if any(.[]; .key == \"$KEEP\") then .[] | select(.key != \"$KEEP\") | .id else empty end" |
-        xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
+        ACTION_PATH: ${{ github.action_path }}
+        CACHE_DIR: ${{ steps.config.outputs.cache_dir }}
+        ENDPOINT: ${{ inputs.simcheck-cache-endpoint }}
+        BUCKET: ${{ inputs.simcheck-cache-bucket }}
+        PREFIX: ${{ inputs.simcheck-cache-prefix }}
+        KEY: ${{ inputs.simcheck-cache-access-key-id }}
+        SECRET: ${{ inputs.simcheck-cache-secret-access-key }}
+      run: '"$ACTION_PATH/action/simcheck-cache.sh" put "${ENDPOINT%/}/$BUCKET/$PREFIX" "$CACHE_DIR/simcheck"'
 
     - if: >
         always() &&
