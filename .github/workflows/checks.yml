@@ -1,0 +1,166 @@
+name: Checks
+
+# Reusable Rust lint and simcheck workflow for repositories using stickler.
+on:
+  workflow_call:
+    inputs:
+      workspace:
+        description: Directory holding the Cargo workspace, from the repository root.
+        required: false
+        type: string
+        default: '.'
+      runs-on:
+        description: Runner label or JSON array of runner labels.
+        required: false
+        type: string
+        default: ubuntu-latest
+      simcheck:
+        description: Run simcheck on pull requests and warm its cache on main.
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    if: github.event.pull_request.draft != true
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - if: github.event_name == 'pull_request'
+        uses: kindlingai/tessera-stickler/coauthors@main
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+
+      # Read the Rust channel pinned in rust-toolchain.toml, defaulting to stable.
+      - id: toolchain
+        shell: sh
+        env:
+          WS: ${{ inputs.workspace }}
+        run: |
+          file=''
+          for f in "$WS/rust-toolchain.toml" rust-toolchain.toml; do
+            if [ -f "$f" ]; then
+              file="$f"
+              break
+            fi
+          done
+          channel=''
+          if [ -n "$file" ]; then
+            channel=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -n 1)
+          fi
+          echo "channel=${channel:-stable}" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          components: rustfmt
+
+      - working-directory: ${{ inputs.workspace }}
+        run: cargo fmt --all --check
+
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2
+        with:
+          tool: cargo-machete@0.9.2
+
+      - working-directory: ${{ inputs.workspace }}
+        run: cargo machete
+
+      - id: deny_check
+        shell: sh
+        env:
+          WS: ${{ inputs.workspace }}
+        run: |
+          if [ -f "$WS/deny.toml" ] || [ -f deny.toml ]; then
+            echo "has=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.deny_check.outputs.has == 'true'
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2
+        with:
+          tool: cargo-deny@0.22.3
+
+      - if: steps.deny_check.outputs.has == 'true'
+        working-directory: ${{ inputs.workspace }}
+        run: |
+          if [ -f deny.toml ]; then
+            cargo deny --locked check bans
+          else
+            cargo deny --locked --config "$GITHUB_WORKSPACE/deny.toml" check bans
+          fi
+
+      - id: stickler
+        uses: kindlingai/tessera-stickler@main
+        with:
+          exclude: simcheck
+          artifact-name: checks-stickler
+
+      - if: always() && steps.stickler.outputs.review != ''
+        env:
+          REVIEW: ${{ steps.stickler.outputs.review }}
+        run: printf '%s\n' "$REVIEW" > "$RUNNER_TEMP/review.txt"
+
+      - if: always() && steps.stickler.outputs.review != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stickler-review
+          path: ${{ runner.temp }}/review.txt
+
+  similarity:
+    if: inputs.simcheck && github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tessera/simcheck
+          key: simcheck-eg2-k4-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: |
+            simcheck-eg2-k4-${{ runner.os }}-${{ runner.arch }}-
+
+      - uses: kindlingai/tessera-stickler@main
+        with:
+          include: simcheck
+          artifact-name: checks-simcheck
+
+  simcheck-cache:
+    if: inputs.simcheck && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tessera/simcheck
+          key: simcheck-eg2-k4-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: |
+            simcheck-eg2-k4-${{ runner.os }}-${{ runner.arch }}-
+
+      - uses: kindlingai/tessera-stickler@main
+        with:
+          include: simcheck
+          artifact-name: checks-simcheck
+
+      - if: "!cancelled()"
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tessera/simcheck
+          key: simcheck-eg2-k4-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
