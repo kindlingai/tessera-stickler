@@ -1,4 +1,8 @@
-use super::{Clashes, level};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+use super::{Clashes, level, workspace};
 use crate::files::{Parsed, Source};
 use stickler_findings::Level;
 
@@ -34,4 +38,99 @@ fn merged_crates_clash() {
     let found: Vec<_> = out.iter().map(|v| (v.path.as_str(), v.line)).collect();
     assert_eq!(found, [("a/src/lib.rs", 2), ("b/src/form.rs", 3)]);
     assert!(out[0].message.contains("b/src/form.rs:3"));
+}
+
+const MINIMAL: &str = "max_comment_words = 10\n\
+max_description_words = 12\n\
+max_name_segments = 3\n\
+max_family_segments = 4\n\
+max_file_lines = 1000\n\
+max_crate_files_base = 25\n\
+max_crate_files_addl_module = 3\n\
+max_crate_lines = 15000\n\
+max_test_percent = 1\n\
+max_module_test_percent = 25\n";
+
+fn temp_repo(tag: &str, files: &[(&str, &str)]) -> PathBuf {
+    let dir = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/scratch"))
+        .join(format!("{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    for (rel, text) in files {
+        let at = dir.join(rel);
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        fs::write(at, text).unwrap();
+    }
+    let ok = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&dir)
+        .status()
+        .unwrap();
+    assert!(ok.success());
+    dir
+}
+
+fn run_lint(dir: &Path) -> (bool, String) {
+    let exe = std::env::current_exe().unwrap();
+    let out = Command::new(exe)
+        .args([
+            "--exact",
+            "audit::audit_test::lint_cwd",
+            "--ignored",
+            "--nocapture",
+        ])
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out.status.success(), text)
+}
+
+#[test]
+#[ignore]
+fn lint_cwd() {
+    if crate::main(&[]) != ExitCode::SUCCESS {
+        std::process::exit(1);
+    }
+}
+
+#[test]
+fn minimal_config_lints() {
+    let pkg = "[package]\nname = \"solo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n";
+    let files = [
+        ("lint.toml", MINIMAL),
+        ("Cargo.toml", pkg),
+        ("src/lib.rs", "/// Short note.\nfn work() {}\n"),
+    ];
+    let dir = temp_repo("minimal", &files);
+    let (ok, text) = run_lint(&dir);
+    let _ = fs::remove_dir_all(&dir);
+    assert!(ok, "{text}");
+}
+
+#[test]
+fn nested_workspace_paths() {
+    let ws = "[workspace]\nmembers = [\"a\"]\n";
+    let pkg = "[package]\nname = \"a\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+    let cfg = format!("{MINIMAL}workspace = \"rust/\"\n");
+    let bad = "// One two three four five six seven eight nine ten eleven.\nfn work() {}\n";
+    let files = [
+        ("lint.toml", cfg.as_str()),
+        ("rust/Cargo.toml", ws),
+        ("rust/a/Cargo.toml", pkg),
+        ("rust/a/src/lib.rs", bad),
+    ];
+    let dir = temp_repo("nested", &files);
+    let pkgs = workspace::load(&dir, "rust/").unwrap();
+    assert_eq!(pkgs.len(), 1);
+    assert_eq!(pkgs[0].manifest_path(), "rust/a/Cargo.toml");
+    let (ok, text) = run_lint(&dir);
+    let _ = fs::remove_dir_all(&dir);
+    assert!(
+        !ok && text.contains("rust/a/src/lib.rs:1: comment-words:"),
+        "{text}"
+    );
 }

@@ -11,9 +11,9 @@ fn flagged(files: &[(&str, &str)]) -> Vec<String> {
     };
     let mut collector = Collector::default();
     for src in &sources {
-        collector.visit(&Parsed::new(src), &limits);
+        collector.visit(&Parsed::new(src), Some(&limits));
     }
-    collector.finish(&limits, &mut out);
+    collector.finish(Some(&limits), &mut out);
     out.into_iter().map(|v| v.path).collect()
 }
 

@@ -77,6 +77,9 @@ fn skipped(attrs: &[Attribute]) -> bool {
 }
 
 fn push(found: &mut Vec<Func>, path: &str, sig: &syn::Signature, body: &syn::Block) {
+    if LIMITS.min_repeat_statements == 0 {
+        return;
+    }
     let mut count = Count(0);
     count.visit_block(body);
     if count.0 < LIMITS.min_repeat_statements {
@@ -239,7 +242,7 @@ pub(crate) struct Collector {
 }
 
 impl Collector {
-    pub(crate) fn visit(&mut self, parsed: &Parsed, limits: &Exprs) {
+    pub(crate) fn visit(&mut self, parsed: &Parsed, limits: Option<&Exprs>) {
         let src = parsed.src;
         if !src.path.ends_with(".rs") {
             return;
@@ -248,7 +251,9 @@ impl Collector {
             return;
         };
         collect(&src.path, &file.items, &mut self.funcs);
-        if !is_test_file(&src.path) {
+        if let Some(limits) = limits
+            && !is_test_file(&src.path)
+        {
             let mut walk = Walk {
                 path: &src.path,
                 limits,
@@ -259,8 +264,10 @@ impl Collector {
         }
     }
 
-    pub(crate) fn finish(self, limits: &Exprs, out: &mut Vec<Violation>) {
+    pub(crate) fn finish(self, limits: Option<&Exprs>, out: &mut Vec<Violation>) {
         finish_fns(&self.funcs, out);
-        finish_exprs(&self.exprs, limits, out);
+        if let Some(limits) = limits {
+            finish_exprs(&self.exprs, limits, out);
+        }
     }
 }

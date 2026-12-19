@@ -54,7 +54,7 @@ fn run(files: &[(&str, &str)]) -> Vec<(&'static str, String)> {
     for src in &sources {
         collector.visit(&Parsed::new(src));
     }
-    collector.finish(&["e/low/".into()], &thin, &mut out);
+    collector.finish(&["e/low/".into()], Some(&thin), &mut out);
     out.into_iter().map(|v| (v.rule, v.message)).collect()
 }
 

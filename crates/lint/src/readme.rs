@@ -41,6 +41,9 @@ fn read_crate(root: &Path, dir: &str) -> Result<Crate, String> {
 pub(crate) fn folders(crates: &[Crate]) -> BTreeMap<String, Vec<&Crate>> {
     let mut out: BTreeMap<String, Vec<&Crate>> = BTreeMap::new();
     for c in crates {
+        if c.dir.is_empty() {
+            continue;
+        }
         let parts: Vec<&str> = c.dir.trim_end_matches('/').split('/').collect();
         for depth in 0..parts.len() {
             let folder: String = parts[..depth].iter().map(|p| format!("{p}/")).collect();

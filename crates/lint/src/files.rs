@@ -437,7 +437,9 @@ pub(crate) fn check_types(root: &Path, out: &mut Vec<Violation>) -> Result<(), S
     let exists = |p: &str| root.join(p).exists();
     let paths: Vec<String> = listed(root)?.into_iter().filter(|p| exists(p)).collect();
     let (allowed, exceptions) = (&LIMITS.file_types, &LIMITS.file_type_exceptions);
-    check_paths(&paths, allowed, exceptions, exists, out);
+    if !allowed.is_empty() || !exceptions.is_empty() {
+        check_paths(&paths, allowed, exceptions, exists, out);
+    }
     check_homes(&paths, &LIMITS.kernel_homes, out);
     Ok(())
 }
@@ -542,8 +544,9 @@ pub(crate) fn check_crates(
     }
     for ((dir, lang), mut mdirs) in macros {
         let path = format!("{dir}Cargo.toml");
-        let max_macros = LIMITS.max_macro_files;
-        if mdirs.len() > max_macros {
+        if let Some(max_macros) = LIMITS.max_macro_files
+            && mdirs.len() > max_macros
+        {
             out.push(Violation {
                 path: path.clone(),
                 line: 1,

@@ -30,11 +30,17 @@ use verbs::Book;
 /// The lint.toml limits and words maps read.
 #[derive(serde::Deserialize)]
 struct Limits {
+    #[serde(default)]
     max_name_segments: usize,
+    #[serde(default)]
     max_map_id_chars: usize,
+    #[serde(default)]
     max_map_steps: usize,
+    #[serde(default)]
     maps_dir: String,
+    #[serde(default)]
     map_leads: Vec<String>,
+    #[serde(default)]
     map_verbs: BTreeMap<String, map::Relation>,
 }
 
@@ -80,25 +86,27 @@ impl Atlas {
         let repo = Repo::open(root)?;
         let (mut maps, mut texts, mut faults) = (Vec::new(), BTreeMap::new(), Vec::new());
         let dir = LIMITS.maps_dir.as_str();
-        for path in repo.files.iter().filter(|f| f.starts_with(dir)) {
-            // People read the folder's README. Agents read the maps.
-            if path[dir.len()..] == *"README.md" {
-                continue;
+        if !dir.is_empty() {
+            for path in repo.files.iter().filter(|f| f.starts_with(dir)) {
+                // People read the folder's README. Agents read the maps.
+                if path[dir.len()..] == *"README.md" {
+                    continue;
+                }
+                let line = 1;
+                if !path.ends_with(".toml") || path[dir.len()..].contains('/') {
+                    let message = format!("only {dir}<id>.toml files belong here");
+                    faults.push(Fault {
+                        path: path.clone(),
+                        line,
+                        message,
+                    });
+                    continue;
+                }
+                let text =
+                    std::fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+                maps.extend(map::read(path, &text, &mut faults));
+                texts.insert(path.clone(), text);
             }
-            let line = 1;
-            if !path.ends_with(".toml") || path[dir.len()..].contains('/') {
-                let message = format!("only {dir}<id>.toml files belong here");
-                faults.push(Fault {
-                    path: path.clone(),
-                    line,
-                    message,
-                });
-                continue;
-            }
-            let text =
-                std::fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
-            maps.extend(map::read(path, &text, &mut faults));
-            texts.insert(path.clone(), text);
         }
         let inv = registry::derive(&repo);
         Ok(Atlas {
@@ -174,6 +182,9 @@ impl Atlas {
 
 /// Map faults in the repository at `root`.
 pub fn check(root: &Path) -> Result<Vec<Fault>, String> {
+    if LIMITS.maps_dir.is_empty() {
+        return Ok(Vec::new());
+    }
     Ok(Atlas::open(root)?.check())
 }
 
@@ -184,10 +195,13 @@ pub fn main(args: &[&str]) -> ExitCode {
 }
 
 fn run(args: &[&str]) -> Result<bool, String> {
+    let check = matches!(args, [] | ["check"]);
+    if check && LIMITS.maps_dir.is_empty() {
+        return Ok(true);
+    }
     let root = repo_root()?;
     let atlas = Atlas::open(&root)?;
     let faults = atlas.check();
-    let check = matches!(args, [] | ["check"]);
     for f in &faults {
         let line = format!("{}:{}: map: {}", f.path, f.line, f.message);
         match check {

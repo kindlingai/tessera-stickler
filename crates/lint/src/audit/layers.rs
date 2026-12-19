@@ -19,6 +19,9 @@ fn layer_of(layers: &[Vec<String>], dir: &str) -> Option<usize> {
 }
 
 pub fn check(pkgs: &[Pkg], layers: &[Vec<String>], allow: &[Allow], out: &mut Vec<Violation>) {
+    if layers.is_empty() {
+        return;
+    }
     let mut used = vec![false; allow.len()];
     for p in pkgs {
         let Some(mine) = layer_of(layers, &p.dir) else {
@@ -120,6 +123,9 @@ pub(crate) fn placement(
     gap: usize,
     out: &mut Vec<Violation>,
 ) {
+    if layers.is_empty() || gap == 0 {
+        return;
+    }
     for p in pkgs {
         let Some(mine) = layer_of(layers, &p.dir) else {
             continue;

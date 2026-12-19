@@ -70,3 +70,11 @@ fn follows_macro_reexports() {
         false
     ));
 }
+
+#[test]
+fn empty_config_defaults() {
+    let limits: crate::Limits = toml::from_str("").unwrap();
+    assert!(limits.maps_dir.is_empty());
+    assert!(limits.map_leads.is_empty());
+    assert!(limits.map_verbs.is_empty());
+}
