@@ -72,7 +72,7 @@ fn merged(pkgs: &[workspace::Pkg]) -> Result<Vec<Vec<String>>, String> {
 }
 
 pub(crate) fn load(root: &Path) -> Result<Vec<workspace::Pkg>, String> {
-    workspace::load(root)
+    workspace::load(root, &LIMITS.workspace)
 }
 
 type ClashMap<'a> = BTreeMap<String, Vec<(&'a str, &'a str, usize)>>;
@@ -186,20 +186,23 @@ impl<'a> Pass<'a> {
         self.unused.visit(self.dirs, parsed);
         self.clashes.visit(self.dirs, parsed);
         self.suite.visit(parsed);
-        self.repeats.visit(parsed, &LIMITS.repeat_exprs);
+        self.repeats.visit(parsed, LIMITS.repeat_exprs.as_ref());
     }
 
     pub(crate) fn finish(self, out: &mut Vec<Violation>) {
         if self.manifests {
             layers::check(self.pkgs, &LIMITS.layers, &LIMITS.layer_allow, out);
-            layers::facade(self.pkgs, &LIMITS.facade, out);
+            if let Some(facade) = &LIMITS.facade {
+                layers::facade(self.pkgs, facade, out);
+            }
             layers::placement(self.pkgs, &LIMITS.layers, LIMITS.placement_gap, out);
         }
-        self.deps.finish(&LIMITS.layers[0], &LIMITS.thin_edge, out);
+        let base = LIMITS.layers.first().map_or(&[][..], Vec::as_slice);
+        self.deps.finish(base, LIMITS.thin_edge.as_ref(), out);
         self.unused.finish(out);
         self.clashes.finish(out);
         self.suite.finish(out);
-        self.repeats.finish(&LIMITS.repeat_exprs, out);
+        self.repeats.finish(LIMITS.repeat_exprs.as_ref(), out);
     }
 }
 

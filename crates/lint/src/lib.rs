@@ -35,6 +35,10 @@ use std::process::ExitCode;
 
 use stickler_findings::Measure;
 
+fn default_extensions() -> Vec<String> {
+    vec!["rs".into()]
+}
+
 /// The limits in lint.toml at the repository root.
 #[derive(serde::Deserialize)]
 pub(crate) struct Limits {
@@ -46,15 +50,21 @@ pub(crate) struct Limits {
     pub max_crate_files_base: usize,
     pub max_crate_files_addl_module: usize,
     pub max_crate_lines: usize,
-    pub max_macro_files: usize,
-    pub min_macro_calls: usize,
+    #[serde(default)]
+    pub max_macro_files: Option<usize>,
+    #[serde(default)]
+    pub min_macro_calls: Option<usize>,
     pub max_test_percent: usize,
     pub max_module_test_percent: usize,
     #[serde(default)]
     pub max_crate_test_percent: Option<usize>,
+    #[serde(default)]
     pub shape_steps: Vec<(usize, usize)>,
+    #[serde(default = "default_extensions")]
     pub extensions: Vec<String>,
+    #[serde(default)]
     pub hash_comment_files: Vec<String>,
+    #[serde(default)]
     pub file_types: Vec<String>,
     #[serde(default)]
     pub file_type_exceptions: Vec<files::Exception>,
@@ -66,24 +76,36 @@ pub(crate) struct Limits {
     pub file_limits: Vec<files::Limit>,
     #[serde(default)]
     pub crate_test_limits: Vec<files::Limit>,
+    #[serde(default)]
     pub layers: Vec<Vec<String>>,
     #[serde(default)]
     pub layer_allow: Vec<audit::Allow>,
-    pub facade: audit::Facade,
+    #[serde(default)]
+    pub facade: Option<audit::Facade>,
+    #[serde(default)]
     pub placement_gap: usize,
-    pub thin_edge: audit::Thin,
+    #[serde(default)]
+    pub thin_edge: Option<audit::Thin>,
+    #[serde(default)]
     pub warn_rules: Vec<String>,
+    #[serde(default)]
     pub min_repeat_statements: usize,
-    pub repeat_exprs: audit::Exprs,
+    #[serde(default)]
+    pub repeat_exprs: Option<audit::Exprs>,
+    #[serde(default)]
     pub timing_exempt: Vec<String>,
     #[serde(default)]
     pub allowed_type_copies: Vec<Vec<String>>,
+    #[serde(default)]
     pub kernel_text: text::Config,
     #[serde(default)]
     pub spec_paths: Vec<String>,
     #[serde(default)]
     pub maps_dir: String,
+    #[serde(default)]
     pub publish_groups: bool,
+    #[serde(default)]
+    pub workspace: String,
 }
 
 pub(crate) static CONFIG: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
@@ -274,12 +296,15 @@ impl Needs {
             hash,
             readme: readme || manifest,
             revisions: workflow || source,
-            maps: map || source || manifest,
+            maps: !dir.is_empty() && (map || source || manifest),
         }
     }
 }
 
 fn check_maps(root: &std::path::Path, out: &mut Vec<Violation>) -> Result<(), String> {
+    if LIMITS.maps_dir.is_empty() {
+        return Ok(());
+    }
     for f in stickler_maps::check(root)? {
         out.push(Violation {
             path: f.path,

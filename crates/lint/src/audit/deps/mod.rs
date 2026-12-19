@@ -213,8 +213,10 @@ impl<'a> Collector<'a> {
         });
     }
 
-    pub(crate) fn finish(self, base: &[String], thin: &Thin, out: &mut Vec<Violation>) {
-        edges::check(self.pkgs, &self.files, base, thin, out);
+    pub(crate) fn finish(self, base: &[String], thin: Option<&Thin>, out: &mut Vec<Violation>) {
+        if let Some(thin) = thin {
+            edges::check(self.pkgs, &self.files, base, thin, out);
+        }
         testing(self.pkgs, &self.files, out);
         reexport::check(self.pkgs, &self.files, out);
     }

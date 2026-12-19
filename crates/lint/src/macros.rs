@@ -118,8 +118,9 @@ pub fn check(
                 .copied()
                 .unwrap_or(0);
             let n = all.saturating_sub(d.own);
-            let min = LIMITS.min_macro_calls;
-            if n < min {
+            if let Some(min) = LIMITS.min_macro_calls
+                && n < min
+            {
                 out.push(Violation {
                     path: d.path,
                     line: d.line,

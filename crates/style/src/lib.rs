@@ -26,10 +26,10 @@ const USAGE: &str = "usage: stickler style fetch <pipeline_dir>
 Each command fails on any hit.";
 
 /// lint.toml `style` keys: rule, tag and skipped files.
-#[derive(serde::Deserialize)]
+#[derive(Default, serde::Deserialize)]
 struct Paths {
-    rules: String,
-    tags: String,
+    rules: Option<String>,
+    tags: Option<String>,
     /// Generated files, such as a release changelog.
     #[serde(default)]
     skip: Vec<String>,
@@ -37,7 +37,36 @@ struct Paths {
 
 #[derive(serde::Deserialize)]
 struct Config {
+    #[serde(default)]
     style: Paths,
+}
+
+fn exe_path() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.canonicalize().unwrap_or(exe))
+}
+
+/// Shipped default beside the binary, or in source.
+fn shipped(exe: Option<&Path>, name: &str) -> PathBuf {
+    let beside = exe
+        .and_then(Path::parent)
+        .map(|d| d.join("style").join(name));
+    if let Some(p) = beside.as_ref().filter(|p| p.exists()) {
+        return p.clone();
+    }
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join(name);
+    if source.exists() {
+        return source;
+    }
+    beside.unwrap_or(source)
+}
+
+/// Configured path in `root`, or shipped default.
+fn resolve(root: &Path, configured: Option<&str>, exe: Option<&Path>, name: &str) -> PathBuf {
+    match configured.filter(|s| !s.is_empty()) {
+        Some(rel) => root.join(rel),
+        None => shipped(exe, name),
+    }
 }
 
 /// The repository root, and its `style` keys.
@@ -59,19 +88,27 @@ struct Checker {
 impl Checker {
     fn new(pipeline: &Path) -> Result<Self, String> {
         let (root, paths) = paths()?;
+        let exe = exe_path();
+        let rules_dir = resolve(&root, paths.rules.as_deref(), exe.as_deref(), "rules");
+        let tags_file = resolve(&root, paths.tags.as_deref(), exe.as_deref(), "tags.txt");
         Ok(Self {
-            rules: rules::load(&root.join(&paths.rules))?,
+            rules: rules::load(&rules_dir)?,
             tagger: Tagger::open(pipeline, &tessera_frontend_settings::read())
                 .map_err(|e| format!("{}: {e}", pipeline.display()))?,
-            patterns: tags::load(&root.join(&paths.tags))?,
+            patterns: tags::load(&tags_file)?,
             paths,
         })
     }
 
     fn hunk(&mut self, mut h: Hunk) -> Result<Vec<Found>, String> {
         // The rules quote the defects they describe.
-        let rule_file = h.path.starts_with(&self.paths.rules) || h.path == self.paths.tags;
-        if rule_file || self.paths.skip.contains(&h.path) {
+        let in_rules = self
+            .paths
+            .rules
+            .as_deref()
+            .is_some_and(|r| !r.is_empty() && h.path.starts_with(r));
+        let is_tags = self.paths.tags.as_deref() == Some(h.path.as_str());
+        if in_rules || is_tags || self.paths.skip.contains(&h.path) {
             return Ok(Vec::new());
         }
         prose::apply_ignore(&mut h.lines);

@@ -141,16 +141,21 @@ pub fn parse(root: &Path, json: &[u8]) -> Result<Vec<Pkg>, String> {
     Ok(out)
 }
 
-pub fn load(root: &Path) -> Result<Vec<Pkg>, String> {
+pub fn load(root: &Path, workspace: &str) -> Result<Vec<Pkg>, String> {
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let dir = if workspace.is_empty() {
+        root.clone()
+    } else {
+        root.join(workspace)
+    };
     let out = Command::new("cargo")
         .args(["metadata", "--format-version", "1", "--no-deps"])
-        .current_dir(root)
+        .current_dir(&dir)
         .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
+        .map_err(|e| format!("cargo metadata in {}: {e}", dir.display()))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         return Err(format!("cargo metadata failed: {}", err.trim()));
     }
-    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     parse(&root, &out.stdout)
 }

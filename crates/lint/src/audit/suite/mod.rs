@@ -247,12 +247,16 @@ fn timing(all: &[Entry], out: &mut Vec<Violation>) {
             continue;
         }
         if let Some((line, name)) = &e.timed {
-            let dirs = exempt.join(" or ");
+            let where_to = if exempt.is_empty() {
+                "a bench".to_string()
+            } else {
+                format!("a bench or {}", exempt.join(" or "))
+            };
             out.push(Violation {
                 path: e.src.path.clone(),
                 line: *line,
                 rule: "test-timing",
-                message: format!("`{name}` in a test file: time code in a bench or {dirs}"),
+                message: format!("`{name}` in a test file: time code in {where_to}"),
             });
         }
     }

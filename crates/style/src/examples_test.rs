@@ -1,6 +1,6 @@
 use crate::diff::Hunk;
 use crate::rules::Rule;
-use crate::{Checker, paths};
+use crate::{Checker, Config, exe_path, paths, resolve};
 use fancy_regex::Regex;
 
 /// Each of a rule's examples, and whether it should hit.
@@ -50,7 +50,9 @@ fn examples_match() {
 #[test]
 fn rules_load() {
     let (root, paths) = paths().unwrap();
-    let rules = crate::rules::load(&root.join(paths.rules)).unwrap();
+    let exe = exe_path();
+    let dir = resolve(&root, paths.rules.as_deref(), exe.as_deref(), "rules");
+    let rules = crate::rules::load(&dir).unwrap();
     let ids: Vec<&str> = rules.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(
         ids,
@@ -68,4 +70,30 @@ fn rules_load() {
             .iter()
             .all(|r| !r.name.is_empty() && !r.guidance().is_empty())
     );
+}
+
+#[test]
+fn default_rules_resolve() {
+    let cfg: Config = toml::from_str("max_comment_words = 10\n").unwrap();
+    assert!(cfg.style.rules.is_none() && cfg.style.tags.is_none());
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/scratch"))
+        .join(format!("style-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("style/rules")).unwrap();
+    std::fs::write(dir.join("style/tags.txt"), "").unwrap();
+    let exe = dir.join("stickler");
+    let root = dir.join("repo");
+    assert_eq!(
+        resolve(&root, None, Some(&exe), "rules"),
+        dir.join("style/rules")
+    );
+    assert_eq!(
+        resolve(&root, None, Some(&exe), "tags.txt"),
+        dir.join("style/tags.txt")
+    );
+    assert_eq!(
+        resolve(&root, Some("custom/rules"), Some(&exe), "rules"),
+        root.join("custom/rules")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
