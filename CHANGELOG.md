@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.35](https://github.com/kindlingai/tessera-stickler/compare/v0.4.34...v0.4.35) (2026-12-19)
+
+
+### Bug Fixes
+
+* **lint:** let ./ in size limits name the root crate ([#82](https://github.com/kindlingai/tessera-stickler/issues/82)) ([06b4350](https://github.com/kindlingai/tessera-stickler/commit/06b4350f808dc710af3cd374d7ecc91c0b7e7723))
+
 ## [0.4.34](https://github.com/kindlingai/tessera-stickler/compare/v0.4.33...v0.4.34) (2026-12-19)
 
 
