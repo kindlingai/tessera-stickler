@@ -95,6 +95,8 @@ pub(crate) struct Limits {
     #[serde(default)]
     pub timing_exempt: Vec<String>,
     #[serde(default)]
+    pub external_api: Vec<audit::External>,
+    #[serde(default)]
     pub allowed_type_copies: Vec<Vec<String>>,
     #[serde(default)]
     pub kernel_text: text::Config,

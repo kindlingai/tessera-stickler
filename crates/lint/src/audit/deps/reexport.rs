@@ -118,14 +118,23 @@ fn reached<'a>(files: &'a [File], me: &Pkg) -> Reach<'a> {
     found
 }
 
-pub fn check(pkgs: &[Pkg], files: &[File], out: &mut Vec<Violation>) {
+pub fn check(
+    pkgs: &[Pkg],
+    files: &[File],
+    external: &mut dyn FnMut(&str, &str) -> bool,
+    out: &mut Vec<Violation>,
+) {
     for p in pkgs {
         let used = reached(files, p);
         for f in files
             .iter()
             .filter(|f| f.pkg.name == p.name && !f.code.is_empty() && !is_target(f.rel))
         {
-            for Export { name, line, .. } in f.exports.iter().filter(|e| !used.has(e)) {
+            for Export { name, line, .. } in f
+                .exports
+                .iter()
+                .filter(|e| !external(&f.src.path, &e.name) && !used.has(e))
+            {
                 out.push(Violation {
                     path: f.src.path.clone(),
                     line: *line,

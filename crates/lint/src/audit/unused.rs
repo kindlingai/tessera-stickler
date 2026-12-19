@@ -270,7 +270,11 @@ impl<'a> Collector<'a> {
         }
     }
 
-    pub(crate) fn finish(self, out: &mut Vec<Violation>) {
+    pub(crate) fn finish(
+        self,
+        external: &mut dyn FnMut(&str, &str) -> bool,
+        out: &mut Vec<Violation>,
+    ) {
         let crates = self.0;
         let mut users: HashMap<&str, (&str, bool)> = HashMap::new();
         for (dir, c) in &crates {
@@ -292,7 +296,11 @@ impl<'a> Collector<'a> {
                         .is_some_and(|&(first, many)| many || first != *dir)
             };
             let used = reached(c, outside);
-            for item in c.items.iter().filter(|i| !used.contains(i.name.as_str())) {
+            for item in c
+                .items
+                .iter()
+                .filter(|i| !external(&i.path, &i.name) && !used.contains(i.name.as_str()))
+            {
                 out.push(Violation {
                     path: item.path.clone(),
                     line: item.line,
