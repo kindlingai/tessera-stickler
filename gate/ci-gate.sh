@@ -58,8 +58,9 @@ if [ -z "$ci_run_id" ]; then
 fi
 
 jobs_url="$repo/actions/runs/$ci_run_id/attempts/$ci_attempt/jobs?per_page=100"
-gh api --paginate "$jobs_url" \
-    --jq --arg check "$check_name" '.jobs[] | select(.name != "report" and .name != $check)
+# gh api --jq takes no --arg, so jq reads the pages instead.
+gh api --paginate "$jobs_url" |
+    jq -r --arg check "$check_name" '.jobs[] | select(.name != "report" and .name != $check)
         | "\(.name)\t\(.conclusion // "")"' >"$tmp/jobs"
 
 plan=''
