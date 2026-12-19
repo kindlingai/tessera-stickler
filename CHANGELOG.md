@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.36](https://github.com/kindlingai/tessera-stickler/compare/v0.4.35...v0.4.36) (2026-12-19)
+
+
+### Bug Fixes
+
+* **lint:** count only test-only cfgs as tests, and pair foo/foo_test.rs with foo.rs ([#84](https://github.com/kindlingai/tessera-stickler/issues/84)) ([7152a88](https://github.com/kindlingai/tessera-stickler/commit/7152a8843d77ecb0030919d66ee470b2bf06818a))
+
 ## [0.4.35](https://github.com/kindlingai/tessera-stickler/compare/v0.4.34...v0.4.35) (2026-12-19)
 
 
