@@ -9,7 +9,17 @@ fn src(path: &str, lines: usize) -> Source {
 
 /// Rules broken when `test` has `lines` test lines.
 fn share(test: &str, lines: usize, sources: &[Source], touched: Option<&[&str]>) -> Vec<String> {
-    let mut out = Vec::new();
+    raised_share(test, lines, sources, touched, &[])
+}
+
+fn raised_share(
+    test: &str,
+    lines: usize,
+    sources: &[Source],
+    touched: Option<&[&str]>,
+    limits: &[Limit],
+) -> Vec<String> {
+    let (mut out, mut measures) = (Vec::new(), Vec::new());
     let dirs = ["c/".to_string()];
     let set: Option<BTreeSet<String>> =
         touched.map(|t| t.iter().map(|p| (*p).to_string()).collect());
@@ -21,9 +31,29 @@ fn share(test: &str, lines: usize, sources: &[Source], touched: Option<&[&str]>)
             lines,
         }],
         set.as_ref(),
+        limits,
         &mut out,
+        &mut measures,
     );
     out.iter().map(|v| v.path.clone()).collect()
+}
+
+#[test]
+fn share_raises() {
+    let code = [src("c/src/foo.rs", 75)];
+    let (foo, lone) = ("c/src/foo_test.rs", "c/src/lone_test.rs");
+    let raise = |path: &str| Limit {
+        path: path.into(),
+        max: 40,
+        reason: "why".into(),
+    };
+    assert!(raised_share(foo, 50, &code, None, &[raise(foo)]).is_empty());
+    assert_eq!(raised_share(foo, 51, &code, None, &[raise(foo)]), [foo]);
+    assert!(raised_share(lone, 50, &code, None, &[raise("c/")]).is_empty());
+    assert_eq!(
+        raised_share(lone, 50, &code, None, &[raise(foo)]),
+        ["c/Cargo.toml"]
+    );
 }
 
 #[test]

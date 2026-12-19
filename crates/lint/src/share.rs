@@ -11,6 +11,13 @@ use crate::files::{
 use crate::rust::{inline_tests, is_test_file};
 use crate::{LIMITS, Violation, measure};
 
+/// Overrides in `test_share_limits`, by test file or crate directory.
+pub(crate) const SHARE: Raises = Raises {
+    name: "test-share-limit",
+    krate: "test-share",
+    file: "test-share",
+};
+
 /// Lines of `#[test]` functions in one test file.
 pub struct TestFile {
     pub path: String,
@@ -32,12 +39,25 @@ fn module_of<'a>(path: &str, sources: &'a [Source]) -> Option<&'a Source> {
         .find(|s| paths.iter().any(|c| Path::new(&s.path) == c))
 }
 
-fn over(tests: usize, code: usize) -> bool {
-    tests * 100 > (tests + code) * LIMITS.max_module_test_percent
+/// Records the share at `path`. Returns its limit when over.
+fn over(
+    (tests, code): (usize, usize),
+    path: &str,
+    limits: &[Limit],
+    measures: &mut Vec<Measure>,
+) -> Option<usize> {
+    let max = raised(
+        limits,
+        SHARE,
+        SHARE.krate,
+        path,
+        LIMITS.max_module_test_percent,
+    );
+    let percent = (tests * 100).div_ceil((tests + code).max(1));
+    measure(measures, SHARE.krate, path, percent, max).then_some(max)
 }
 
-fn message(tests: usize, code: usize, what: &str) -> String {
-    let max = LIMITS.max_module_test_percent;
+fn message(tests: usize, code: usize, what: &str, max: usize) -> String {
     format!("{tests} test lines beside {code} lines of {what} (max {max}% of both)")
 }
 
@@ -47,19 +67,22 @@ pub fn check(
     sources: &[Source],
     tests: &[TestFile],
     touched: Option<&BTreeSet<String>>,
+    limits: &[Limit],
     out: &mut Vec<Violation>,
+    measures: &mut Vec<Measure>,
 ) {
     let mut pooled: BTreeMap<&str, (usize, bool)> = BTreeMap::new();
     for t in tests {
         match module_of(&t.path, sources) {
             Some(m) => {
                 let hit = touched.is_none_or(|s| s.contains(&t.path) || s.contains(&m.path));
-                if over(t.lines, m.lines) && hit {
+                let max = over((t.lines, m.lines), &t.path, limits, measures);
+                if let Some(max) = max.filter(|_| hit) {
                     out.push(Violation {
                         path: t.path.clone(),
                         line: 1,
-                        rule: "test-share",
-                        message: message(t.lines, m.lines, &m.path),
+                        rule: SHARE.krate,
+                        message: message(t.lines, m.lines, &m.path, max),
                     });
                 }
             }
@@ -84,20 +107,19 @@ pub fn check(
         let hit = touched_code
             .as_ref()
             .is_none_or(|c| test_hit || c.contains(dir));
-        if !hit {
-            continue;
-        }
         let code = sources
             .iter()
             .filter(|s| owner(dirs, &s.path) == Some(dir) && !is_test_file(&s.path))
             .map(|s| s.lines)
             .sum();
-        if over(lines, code) {
+        let path = format!("{dir}Cargo.toml");
+        let max = over((lines, code), &path, limits, measures);
+        if let Some(max) = max.filter(|_| hit) {
             out.push(Violation {
-                path: format!("{dir}Cargo.toml"),
+                path,
                 line: 1,
-                rule: "test-share",
-                message: message(lines, code, "crate code"),
+                rule: SHARE.krate,
+                message: message(lines, code, "crate code", max),
             });
         }
     }

@@ -39,6 +39,11 @@ max_test_percent = 1
 # Unpaired test files count against the rest of their crate.
 max_module_test_percent = 25
 
+# Larger `max` percent for one test file, or for the unpaired tests
+# of one crate directory ending in `/`.
+# Each needs a maintainer's approval and a reason.
+test_share_limits = []
+
 # The percent of a crate's source lines that are test code: whole
 # files under tests/, whole *_test.rs files and #[cfg(test)] modules.
 # Lines count as crate-lines counts them. Without this key the rule is off.

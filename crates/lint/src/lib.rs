@@ -77,6 +77,8 @@ pub(crate) struct Limits {
     #[serde(default)]
     pub crate_test_limits: Vec<files::Limit>,
     #[serde(default)]
+    pub test_share_limits: Vec<files::Limit>,
+    #[serde(default)]
     pub layers: Vec<Vec<String>>,
     #[serde(default)]
     pub layer_allow: Vec<audit::Allow>,
@@ -380,7 +382,17 @@ fn every_rule(
         copies.visit(&parsed);
         pass.visit(&parsed);
     }
-    share::check(&dirs, &sources, &tests, scope, &mut found);
+    let share_limits = LIMITS.test_share_limits.as_slice();
+    share::check(
+        &dirs,
+        &sources,
+        &tests,
+        scope,
+        share_limits,
+        &mut found,
+        &mut measures,
+    );
+    files::check_limits(share_limits, share::SHARE, &measures, &mut found);
     names::check(&dirs, &names, &mut found);
     macros::check(&dirs, &sources, crates.as_ref(), &mut found);
     files::check_crates(&dirs, &sources, scope, &mut found, &mut measures);
