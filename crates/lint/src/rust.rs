@@ -5,8 +5,9 @@ use std::path::Path;
 
 use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Attribute, Item};
+use syn::{Attribute, Item, Meta, Token};
 
 use crate::files::{Parsed, Source};
 use crate::names::Name;
@@ -79,15 +80,22 @@ pub(crate) fn is_test(attr: &Attribute) -> bool {
     let Ok(list) = attr.meta.require_list() else {
         return false;
     };
-    has_test(list.tokens.clone())
+    syn::parse2(list.tokens.clone()).is_ok_and(|m| test_only(&m))
 }
 
-fn has_test(tokens: TokenStream) -> bool {
-    tokens.into_iter().any(|t| match t {
-        TokenTree::Ident(i) => i == "test",
-        TokenTree::Group(g) => has_test(g.stream()),
+/// A `cfg` that holds only in test builds, unlike `not(test)`.
+fn test_only(meta: &Meta) -> bool {
+    let Meta::List(list) = meta else {
+        return meta.path().is_ident("test");
+    };
+    let Ok(args) = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated) else {
+        return false;
+    };
+    match list.path.get_ident().map(ToString::to_string).as_deref() {
+        Some("all") => args.iter().any(test_only),
+        Some("any") => !args.is_empty() && args.iter().all(test_only),
         _ => false,
-    })
+    }
 }
 
 pub(crate) fn attrs_of(item: &Item) -> &[Attribute] {
