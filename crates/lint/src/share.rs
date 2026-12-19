@@ -17,7 +17,7 @@ pub struct TestFile {
     pub lines: usize,
 }
 
-/// `foo.rs` for `foo_test.rs`, or `foo/mod.rs` for `foo/foo_test.rs`.
+/// `foo.rs` for `foo_test.rs`, or `foo/mod.rs` or `foo.rs` for `foo/foo_test.rs`.
 fn module_of<'a>(path: &str, sources: &'a [Source]) -> Option<&'a Source> {
     let p = Path::new(path);
     let base = p.file_stem()?.to_str()?.strip_suffix("_test")?;
@@ -25,6 +25,7 @@ fn module_of<'a>(path: &str, sources: &'a [Source]) -> Option<&'a Source> {
     let mut paths = vec![dir.join(format!("{base}.rs"))];
     if dir.file_name().is_some_and(|d| d == base) {
         paths.push(dir.join("mod.rs"));
+        paths.extend(dir.parent().map(|up| up.join(format!("{base}.rs"))));
     }
     sources
         .iter()

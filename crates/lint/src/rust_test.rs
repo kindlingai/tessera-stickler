@@ -64,6 +64,19 @@ fn inline_tests_count() {
 }
 
 #[test]
+fn test_only_cfgs() {
+    let lines = |cfg: &str| {
+        let text = format!("#[cfg({cfg})]\nfn a() {{}}\n");
+        test_lines(&syn::parse_file(&text).unwrap().items).0
+    };
+    assert_eq!(lines("test"), 2);
+    assert_eq!(lines("all(unix, test)"), 2);
+    assert_eq!(lines("any(test, all(test, unix))"), 2);
+    assert_eq!(lines("any(target_os = \"linux\", test)"), 0);
+    assert_eq!(lines("not(test)"), 0);
+}
+
+#[test]
 fn inline_tests_fail() {
     let mut text = "fn a() {}\n".repeat(50);
     text.push_str("#[test]\nfn t() {}\n");

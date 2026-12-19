@@ -37,6 +37,8 @@ fn tests_pair() {
     assert!(share(foo, 25, &code, None).is_empty());
     assert_eq!(share(foo, 26, &code, None), [foo]);
     assert_eq!(share(bar, 26, &code, None), [bar]);
+    let nested = "c/src/foo/foo_test.rs";
+    assert_eq!(share(nested, 26, &code, None), [nested]);
     assert_eq!(share(lone, 51, &code, None), ["c/Cargo.toml"]);
     assert!(share("c/tests/end_test.rs", 50, &code, None).is_empty());
     assert!(share(foo, 26, &code, Some(&["c/src/bar/mod.rs"])).is_empty());
