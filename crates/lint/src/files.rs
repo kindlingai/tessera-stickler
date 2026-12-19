@@ -333,7 +333,11 @@ impl Limit {
     /// The rule and measure path this override applies to.
     fn target(&self, kind: Raises) -> (&'static str, String) {
         match self.path.ends_with('/') {
-            true => (kind.krate, format!("{}Cargo.toml", self.path)),
+            // `./` names the crate at the repository root.
+            true => {
+                let dir = self.path.strip_prefix("./").unwrap_or(&self.path);
+                (kind.krate, format!("{dir}Cargo.toml"))
+            }
             false => (kind.file, self.path.clone()),
         }
     }

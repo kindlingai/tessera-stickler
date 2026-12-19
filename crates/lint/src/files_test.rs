@@ -188,6 +188,12 @@ fn line_limit_rule() {
         raised(&crates, FILES, "crate-files", "d/Cargo.toml", 25),
         25
     );
+    let root = [Limit {
+        path: "./".into(),
+        max: 70,
+        reason: "why".into(),
+    }];
+    assert_eq!(raised(&root, FILES, "crate-files", "Cargo.toml", 25), 70);
 }
 
 #[cfg(unix)]
