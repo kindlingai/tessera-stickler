@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.37](https://github.com/kindlingai/tessera-stickler/compare/v0.4.36...v0.4.37) (2026-12-19)
+
+
+### Features
+
+* **lint:** let a repo list public items another repo uses ([#87](https://github.com/kindlingai/tessera-stickler/issues/87)) ([bd77656](https://github.com/kindlingai/tessera-stickler/commit/bd7765641a34385f782a2e50097fe332a1f95bbe))
+
 ## [0.4.36](https://github.com/kindlingai/tessera-stickler/compare/v0.4.35...v0.4.36) (2026-12-19)
 
 
