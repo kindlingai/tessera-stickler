@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.33](https://github.com/kindlingai/tessera-stickler/compare/v0.4.32...v0.4.33) (2026-12-19)
+
+
+### Features
+
+* **ci:** add shared gate action and reusable checks workflow ([#79](https://github.com/kindlingai/tessera-stickler/issues/79)) ([d7ef217](https://github.com/kindlingai/tessera-stickler/commit/d7ef217c076d4a995a2359707dbf7558529059d9))
+* make stickler run on any Rust repo ([#77](https://github.com/kindlingai/tessera-stickler/issues/77)) ([d3a0648](https://github.com/kindlingai/tessera-stickler/commit/d3a0648de6b8763aca778355d1fdd2ec4f92dcb5))
+
 ## [0.4.32](https://github.com/kindlingai/tessera-stickler/compare/v0.4.31...v0.4.32) (2026-12-17)
 
 
