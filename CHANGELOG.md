@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.34](https://github.com/kindlingai/tessera-stickler/compare/v0.4.33...v0.4.34) (2026-12-19)
+
+
+### Bug Fixes
+
+* **gate:** read CI jobs with jq, since gh api --jq takes no --arg ([#80](https://github.com/kindlingai/tessera-stickler/issues/80)) ([bfcbb3a](https://github.com/kindlingai/tessera-stickler/commit/bfcbb3a9de4090050689928423385a9a4c2a8900))
+
 ## [0.4.33](https://github.com/kindlingai/tessera-stickler/compare/v0.4.32...v0.4.33) (2026-12-19)
 
 
