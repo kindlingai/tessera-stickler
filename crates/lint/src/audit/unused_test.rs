@@ -14,7 +14,7 @@ fn flagged(files: &[(&str, &str)]) -> Vec<String> {
     for src in &sources {
         collector.visit(&dirs, &Parsed::new(src));
     }
-    collector.finish(&mut out);
+    collector.finish(&mut |_, _| false, &mut out);
     let quoted = |m: &str| m.split('`').nth(1).unwrap().to_string();
     let mut names: Vec<String> = out.iter().map(|v| quoted(&v.message)).collect();
     names.sort();

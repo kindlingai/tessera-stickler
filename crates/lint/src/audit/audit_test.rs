@@ -134,3 +134,42 @@ fn nested_workspace_paths() {
         "{text}"
     );
 }
+
+fn external_repo() -> PathBuf {
+    let cfg = format!(
+        "{MINIMAL}external_api = [
+        {{ item = 'a/src/lib.rs::run', reason = 'client' }},
+        {{ item = 'a/src/lib.rs::N', reason = 'client' }},
+        {{ item = 'a/src/lib.rs::Data', reason = 'client' }},
+        {{ item = 'a/src/lib.rs::Alias', reason = 'client' }},
+        {{ item = 'a/src/lib.rs::Empty', reason = ' ' }},
+        {{ item = 'a/src/lib.rs::Gone', reason = 'client' }},
+    ]"
+    );
+    let lib = "pub fn run() {}\npub const N: usize = 1;\npub struct Data;\n\
+               pub use b::{One as Alias, Two};\npub struct Empty;\nmod other;\n";
+    let files = [
+        ("lint.toml", cfg.as_str()),
+        ("Cargo.toml", "[workspace]\nmembers = ['a', 'b']\n"),
+        ("a/Cargo.toml", "[package]\nname='a'\nversion='0.1.0'\n"),
+        ("b/Cargo.toml", "[package]\nname='b'\nversion='0.1.0'\n"),
+        ("a/src/lib.rs", lib),
+        ("a/src/other.rs", "pub fn run() {}\n"),
+        ("b/src/lib.rs", "pub struct One;\npub struct Two;\n"),
+    ];
+    temp_repo("external", &files)
+}
+
+#[test]
+fn external_api() {
+    let dir = external_repo();
+    let (_, text) = run_lint(&dir);
+    let _ = fs::remove_dir_all(&dir);
+    assert!(text.contains("other.rs:1: unused-pub: fn `run`"), "{text}");
+    assert!(!text.contains("lib.rs:1: unused-pub: fn `run`"));
+    assert!(text.contains("reexport: `Two`"), "{text}");
+    assert_eq!(text.matches("reexport: ").count(), 1);
+    assert_eq!(text.matches("unused-pub: ").count(), 1, "{text}");
+    assert!(text.contains("Empty` needs a reason"));
+    assert!(text.contains("Gone` names nothing"));
+}

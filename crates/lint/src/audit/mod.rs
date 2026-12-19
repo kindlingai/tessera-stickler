@@ -30,6 +30,12 @@ pub use deps::Thin;
 pub(crate) use layers::{Allow, Facade};
 pub(crate) use repeats::Exprs;
 
+#[derive(serde::Deserialize)]
+pub(crate) struct External {
+    item: String,
+    reason: String,
+}
+
 /// Rules in `warn_rules` only advise.
 pub fn level(rule: &str, warn: &[String]) -> Level {
     if warn.iter().any(|w| w == rule) {
@@ -198,8 +204,37 @@ impl<'a> Pass<'a> {
             layers::placement(self.pkgs, &LIMITS.layers, LIMITS.placement_gap, out);
         }
         let base = LIMITS.layers.first().map_or(&[][..], Vec::as_slice);
-        self.deps.finish(base, LIMITS.thin_edge.as_ref(), out);
-        self.unused.finish(out);
+        let api = &LIMITS.external_api;
+        let mut matched = BTreeSet::new();
+        let mut external = |path: &str, name: &str| {
+            let Some(entry) = api
+                .iter()
+                .find(|e| e.item.rsplit_once("::") == Some((path, name)))
+            else {
+                return false;
+            };
+            matched.insert(&entry.item);
+            true
+        };
+        self.deps
+            .finish(base, LIMITS.thin_edge.as_ref(), &mut external, out);
+        self.unused.finish(&mut external, out);
+        for entry in api {
+            let item = &entry.item;
+            let message = if !matched.contains(item) {
+                format!("`{item}` names nothing the rules read")
+            } else if entry.reason.trim().is_empty() {
+                format!("`{item}` needs a reason")
+            } else {
+                continue;
+            };
+            out.push(Violation {
+                path: "lint.toml".into(),
+                line: 1,
+                rule: "external-api",
+                message,
+            });
+        }
         self.clashes.finish(out);
         self.suite.finish(out);
         self.repeats.finish(LIMITS.repeat_exprs.as_ref(), out);

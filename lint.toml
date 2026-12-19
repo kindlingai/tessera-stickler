@@ -108,6 +108,9 @@ kernel_homes = []
 # Rules that report in the findings and do not fail the run.
 warn_rules = ["thin-edge", "placement", "type-copy"]
 
+# Public items another repository uses. Name the declaration or pub use.
+# external_api = [{ item = "crates/foo/src/lib.rs::Bar", reason = "Used by app" }]
+
 # Types with the same members in two crates that are not one concept.
 allowed_type_copies = [
     ["crates/findings/src/lib.rs::Snippet", "crates/simcheck/src/windows.rs::Window"],
