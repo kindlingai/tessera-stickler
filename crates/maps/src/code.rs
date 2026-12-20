@@ -1,7 +1,7 @@
 //! Workspace files, crates, modules and the items they name.
 
 use std::cell::OnceCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
@@ -369,13 +369,35 @@ impl Repo {
 
     fn fill(&self, k: &Krate, mods: &mut Vec<Module>, at: usize, items: &[syn::Item], file: &str) {
         let here = mods[at].path.clone();
-        let kids: Vec<String> = items
+        let mut kids: Vec<String> = items
             .iter()
             .filter_map(|i| match i {
                 syn::Item::Mod(m) => Some(m.ident.to_string()),
                 _ => None,
             })
             .collect();
+        let auto = self.automod_kids(file, items);
+        kids.extend(auto.iter().cloned());
+        for name in auto {
+            let Some(kid_file) = self.kid_file(file, &name, &[]) else {
+                continue;
+            };
+            let Some(tree) = self.tree(&kid_file) else {
+                continue;
+            };
+            let mut path = here.clone();
+            path.push(name.clone());
+            let kid = mods.len();
+            mods[at].kids.insert(name.clone(), kid);
+            mods[at].items.push(item(
+                name,
+                Kind::Mod,
+                &kid_file,
+                proc_macro2::Span::call_site(),
+            ));
+            mods.push(Module::new(path, &kid_file));
+            self.fill(k, mods, kid, &tree.items.clone(), &kid_file);
+        }
         for it in items {
             match it {
                 syn::Item::Mod(m) => {
@@ -467,6 +489,52 @@ impl Repo {
         base
     }
 
+    /// Child module names declared by `mod_dir_macros` calls in `file`.
+    pub(crate) fn automod_kids(&self, file: &str, items: &[syn::Item]) -> Vec<String> {
+        let dir = parent(file);
+        let prefix = if dir.is_empty() {
+            String::new()
+        } else {
+            format!("{dir}/")
+        };
+        let mut out = BTreeSet::new();
+        for it in items {
+            let syn::Item::Macro(m) = it else {
+                continue;
+            };
+            if !is_automod_dir(&m.mac.path) {
+                continue;
+            }
+            let skip = automod_skip(&m.mac.tokens);
+            for path in self.sources.keys() {
+                let Some(rest) = path.strip_prefix(&prefix) else {
+                    continue;
+                };
+                if rest.starts_with('.') || rest.starts_with('_') {
+                    continue;
+                }
+                let stem = if let Some(s) = rest.strip_suffix("/mod.rs") {
+                    if s.contains('/') {
+                        continue;
+                    }
+                    s
+                } else if let Some(s) = rest.strip_suffix(".rs") {
+                    if s.contains('/') {
+                        continue;
+                    }
+                    s
+                } else {
+                    continue;
+                };
+                if matches!(stem, "lib" | "main" | "mod") || skip.contains(stem) {
+                    continue;
+                }
+                out.insert(stem.to_string());
+            }
+        }
+        out.into_iter().collect()
+    }
+
     /// Every item a symbol path names: `krate::module::name`, `!` for macros.
     pub fn resolve(&self, path: &str) -> Vec<Item> {
         let (body, mac) = match path.strip_suffix('!') {
@@ -475,16 +543,24 @@ impl Repo {
         };
         let segs: Vec<String> = body.split("::").map(String::from).collect();
         let mut out = Vec::new();
-        self.lookup(&segs, mac, 0, &mut out);
+        let mut seen = BTreeSet::new();
+        self.lookup(&segs, mac, 0, &mut seen, &mut out);
         out
     }
 
-    fn lookup(&self, segs: &[String], mac: bool, depth: usize, out: &mut Vec<Item>) {
+    fn lookup(
+        &self,
+        segs: &[String],
+        mac: bool,
+        depth: usize,
+        seen: &mut BTreeSet<Vec<String>>,
+        out: &mut Vec<Item>,
+    ) {
         let Some(k) = self.crates.get(&segs[0]) else {
             return;
         };
         let mods = self.modules(k);
-        if depth > 24 || mods.is_empty() || segs.len() < 2 {
+        if depth > 24 || mods.is_empty() || segs.len() < 2 || !seen.insert(segs.to_vec()) {
             return;
         }
         let mut at = 0;
@@ -522,7 +598,7 @@ impl Repo {
             for mut t in targets {
                 t.extend(rest.iter().cloned());
                 if t != segs {
-                    self.lookup(&t, mac, depth + 1, out);
+                    self.lookup(&t, mac, depth + 1, seen, out);
                 }
             }
             return;
@@ -603,6 +679,47 @@ impl Repo {
         }
         false
     }
+}
+
+fn is_automod_dir(path: &syn::Path) -> bool {
+    let macros = crate::mod_dir_macros();
+    if macros.is_empty() {
+        return false;
+    }
+    let joined: String = path
+        .segments
+        .iter()
+        .map(|s| s.ident.to_string())
+        .collect::<Vec<_>>()
+        .join("::");
+    macros.iter().any(|m| m == &joined)
+}
+
+fn automod_skip(tokens: &proc_macro2::TokenStream) -> BTreeSet<String> {
+    let mut skip = BTreeSet::new();
+    let list: Vec<proc_macro2::TokenTree> = tokens.clone().into_iter().collect();
+    let mut i = 0;
+    while i + 2 < list.len() {
+        let is_skip = matches!(&list[i], proc_macro2::TokenTree::Ident(id) if id == "skip");
+        let is_eq = matches!(&list[i + 1], proc_macro2::TokenTree::Punct(p) if p.as_char() == '=');
+        if is_skip && is_eq {
+            if let proc_macro2::TokenTree::Group(g) = &list[i + 2]
+                && g.delimiter() == proc_macro2::Delimiter::Bracket
+            {
+                for tt in g.stream() {
+                    if let proc_macro2::TokenTree::Literal(lit) = tt {
+                        let s = lit.to_string();
+                        if let Some(inner) = s.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
+                            skip.insert(inner.to_string());
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        i += 1;
+    }
+    skip
 }
 
 impl Module {

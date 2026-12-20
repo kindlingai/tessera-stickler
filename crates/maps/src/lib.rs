@@ -42,6 +42,12 @@ struct Limits {
     map_leads: Vec<String>,
     #[serde(default)]
     map_verbs: BTreeMap<String, map::Relation>,
+    #[serde(default)]
+    mod_dir_macros: Vec<String>,
+}
+
+pub(crate) fn mod_dir_macros() -> &'static [String] {
+    &LIMITS.mod_dir_macros
 }
 
 /// The repository this program runs in.
