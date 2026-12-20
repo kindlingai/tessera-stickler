@@ -242,6 +242,15 @@ impl Book<'_> {
     fn lists(&self, at: &str, file: &str) -> bool {
         let stem = file.trim_end_matches("/mod.rs").trim_end_matches(".rs");
         let stem = stem.rsplit('/').next().unwrap_or(stem);
+        if let Some(tree) = self.repo.tree(at)
+            && self
+                .repo
+                .automod_kids(at, &tree.items)
+                .iter()
+                .any(|k| k == stem)
+        {
+            return true;
+        }
         if self.repo.kid_file(at, stem, &[]).as_deref() != Some(file) {
             return false;
         }
