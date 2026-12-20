@@ -489,7 +489,7 @@ impl Repo {
         base
     }
 
-    /// Child module names declared by `tessera_automod::dir!(...)` in `file`.
+    /// Child module names declared by `mod_dir_macros` calls in `file`.
     pub(crate) fn automod_kids(&self, file: &str, items: &[syn::Item]) -> Vec<String> {
         let dir = parent(file);
         let prefix = if dir.is_empty() {
@@ -682,11 +682,17 @@ impl Repo {
 }
 
 fn is_automod_dir(path: &syn::Path) -> bool {
-    let segs: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
-    matches!(
-        segs.as_slice(),
-        [a, b] if a == "tessera_automod" && b == "dir"
-    )
+    let macros = crate::mod_dir_macros();
+    if macros.is_empty() {
+        return false;
+    }
+    let joined: String = path
+        .segments
+        .iter()
+        .map(|s| s.ident.to_string())
+        .collect::<Vec<_>>()
+        .join("::");
+    macros.iter().any(|m| m == &joined)
 }
 
 fn automod_skip(tokens: &proc_macro2::TokenStream) -> BTreeSet<String> {
