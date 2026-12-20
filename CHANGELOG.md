@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.38](https://github.com/kindlingai/tessera-stickler/compare/v0.4.37...v0.4.38) (2026-12-20)
+
+
+### Features
+
+* **maps:** support mod_dir_macros and guard lookup cycles ([#90](https://github.com/kindlingai/tessera-stickler/issues/90)) ([8433c52](https://github.com/kindlingai/tessera-stickler/commit/8433c5224f0d9ee3c47827b5ff9a3606c748c95e))
+
 ## [0.4.37](https://github.com/kindlingai/tessera-stickler/compare/v0.4.36...v0.4.37) (2026-12-19)
 
 
