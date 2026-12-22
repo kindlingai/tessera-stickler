@@ -53,6 +53,10 @@ crate_test_limits = []
 # Shapes collapse names and numbers. Struct fields keep their names.
 shape_steps = [[10, 3], [20, 2], [40, 1]]
 
+# `mod x;` lines and their attributes do not count as code in shape
+# runs or in simcheck windows. Inline modules count. The default is true.
+skip_mod_items = true
+
 # tools/simcheck starts windows of lines at anchors its content picks,
 # about `similar_spacing` apart. Windows fail at `max_similarity` cosine.
 similar_window = 20

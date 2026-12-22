@@ -39,6 +39,10 @@ fn default_extensions() -> Vec<String> {
     vec!["rs".into()]
 }
 
+fn default_skip() -> bool {
+    true
+}
+
 /// The limits in lint.toml at the repository root.
 #[derive(serde::Deserialize)]
 pub(crate) struct Limits {
@@ -60,6 +64,8 @@ pub(crate) struct Limits {
     pub max_crate_test_percent: Option<usize>,
     #[serde(default)]
     pub shape_steps: Vec<(usize, usize)>,
+    #[serde(default = "default_skip")]
+    pub skip_mod_items: bool,
     #[serde(default = "default_extensions")]
     pub extensions: Vec<String>,
     #[serde(default)]
@@ -409,7 +415,7 @@ fn every_rule(
     copies.finish(&dirs, &mut copies_out);
     pass.finish(&mut audit_out);
     drop((names, tests, inline, pkgs));
-    runs::check(&sources, scope, &mut found);
+    runs::check(&sources, scope, LIMITS.skip_mod_items, &mut found);
     found.extend(copies_out);
     if needs.revisions {
         repo::revisions::check(root, &sources, &mut found);

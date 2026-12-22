@@ -7,16 +7,22 @@ fn source(path: &str, text: String) -> Source {
     Source::new(path, text)
 }
 
-/// Violations over `len` lines of `line(i, n)` per path.
-fn hits_of(len: usize, paths: &[&str], line: impl Fn(usize, usize) -> String) -> usize {
-    let srcs: Vec<Source> = paths
-        .iter()
-        .enumerate()
-        .map(|(n, p)| source(p, (0..len).map(|i| line(i, n) + "\n").collect()))
-        .collect();
+/// `len` lines of `line(i, n)` per path.
+fn sources(len: usize, paths: &[&str], line: impl Fn(usize, usize) -> String) -> Vec<Source> {
+    let text = |n: usize| (0..len).map(|i| line(i, n) + "\n").collect();
+    let paths = paths.iter().enumerate();
+    paths.map(|(n, p)| source(p, text(n))).collect()
+}
+
+fn count(srcs: &[Source], touched: Option<&str>, skip_mods: bool) -> usize {
+    let touched = touched.map(|p| BTreeSet::from([p.to_string()]));
     let mut out = Vec::new();
-    check(&srcs, None, &mut out);
+    check(srcs, touched.as_ref(), skip_mods, &mut out);
     out.len()
+}
+
+fn hits_of(len: usize, paths: &[&str], line: impl Fn(usize, usize) -> String) -> usize {
+    count(&sources(len, paths, line), None, true)
 }
 
 fn hits(paths: &[&str], line: impl Fn(usize, usize) -> String) -> usize {
@@ -33,15 +39,9 @@ fn copies_per_type() {
     assert_eq!(hits(&["a.rs", "b.rs", "c.rs"], call), 0);
     assert_eq!(hits(&["a.rs", "b.rs", "c.rs", "d.rs"], call), 1);
     assert_eq!(hits(&["a.rs", "b.rs", "c.rs", "d.cu"], call), 0);
-    let srcs: Vec<Source> = ["a.rs", "b.rs", "c.rs", "d.rs"]
-        .iter()
-        .enumerate()
-        .map(|(n, p)| source(p, (0..11).map(|i| call(i, n) + "\n").collect()))
-        .collect();
-    let (mut a, mut b) = (Vec::new(), Vec::new());
-    check(&srcs, Some(&BTreeSet::from(["other.rs".into()])), &mut a);
-    check(&srcs, Some(&BTreeSet::from(["d.rs".into()])), &mut b);
-    assert_eq!((a.len(), b.len()), (0, 1));
+    let srcs = sources(11, &["a.rs", "b.rs", "c.rs", "d.rs"], call);
+    assert_eq!(count(&srcs, Some("other.rs"), true), 0);
+    assert_eq!(count(&srcs, Some("d.rs"), true), 1);
 }
 
 #[test]
@@ -72,4 +72,24 @@ fn copies_per_step() {
     assert_eq!(hits_of(39, &two, call), 0);
     assert_eq!(hits_of(40, &two, call), 1);
     assert_eq!(hits_of(40, &["a.rs", "b.rs", "c.rs", "d.rs"], call), 1);
+}
+
+#[test]
+fn mod_lists_pass() {
+    let all = ["a.rs", "b.rs", "c.rs", "d.rs"];
+    let list = |i: usize, n: usize| match i % 3 {
+        0 => "#[cfg(test)]".to_string(),
+        1 => format!("mod a{n};"),
+        _ => format!("pub mod b{n};"),
+    };
+    let inline = |i: usize, n: usize| format!("{}mod a{n} {{}}", ["", "pub "][i % 2]);
+    let uses = |i: usize, n: usize| format!("pub use a{n}::{};", ["b", "{b, c}"][i % 2]);
+    let beside = |i: usize, n: usize| if i < 11 { list(i, n) } else { uses(i, n) };
+    let lists = sources(11, &all, list);
+    assert_eq!(count(&lists, None, true), 0);
+    assert_eq!(count(&lists, None, false), 1);
+    assert_eq!(hits(&all, inline), 1);
+    assert_eq!(hits(&all, uses), 1);
+    // The copied lines after a list still fail.
+    assert_eq!(hits_of(22, &all, beside), 1);
 }
