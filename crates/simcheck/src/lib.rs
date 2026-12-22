@@ -16,6 +16,8 @@ mod pairs_test;
 #[cfg(test)]
 mod report_test;
 #[cfg(test)]
+mod settings_test;
+#[cfg(test)]
 mod windows_test;
 
 use anyhow::{Context, Result, bail};
@@ -45,11 +47,17 @@ With <base_ref>, it also reports new files nearer another crate.
 `far` lists crates whose code leans toward each other.
 `place` lists each file's lean toward another crate.";
 
+fn default_skip() -> bool {
+    true
+}
+
 /// The repository's lint.toml keys this tool reads.
 #[derive(serde::Deserialize)]
 struct Settings {
     similar_window: usize,
     similar_spacing: usize,
+    #[serde(default = "default_skip")]
+    skip_mod_items: bool,
     max_similarity: f32,
     max_lean: f32,
     extensions: Vec<String>,
@@ -124,7 +132,8 @@ fn all_windows(root: &Path, s: &Settings) -> Result<Vec<Window>> {
         if stickler_shape::conflict(&text).is_some() {
             continue;
         }
-        out.extend(cut(path, &text, s.similar_window, s.similar_spacing));
+        let (window, spacing) = (s.similar_window, s.similar_spacing);
+        out.extend(cut(path, &text, window, spacing, s.skip_mod_items));
     }
     Ok(out)
 }

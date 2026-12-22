@@ -109,6 +109,8 @@ fn minimal_config_lints() {
     let (ok, text) = run_lint(&dir);
     let _ = fs::remove_dir_all(&dir);
     assert!(ok, "{text}");
+    let limits: crate::Limits = toml::from_str(MINIMAL).unwrap();
+    assert!(limits.skip_mod_items);
 }
 
 #[test]

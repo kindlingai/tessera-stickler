@@ -8,7 +8,7 @@ use stickler_findings::Level;
 #[test]
 fn report_lists_each_kind() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let wins = cut("src/fetch.rs", include_str!("fetch.rs"), 20, 7);
+    let wins = cut("src/fetch.rs", include_str!("fetch.rs"), 20, 7, true);
     let hit = Hit {
         a: 0,
         b: 1,

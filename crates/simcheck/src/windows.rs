@@ -1,6 +1,6 @@
 //! Cutting source files into windows that start at content anchors.
 
-use stickler_shape::shape;
+use stickler_shape::{mod_items, shape};
 
 /// Lines `line..line + window` of `path`, trimmed and joined.
 #[derive(Clone)]
@@ -41,11 +41,19 @@ fn winnow(hashes: &[u64], w: usize) -> Vec<usize> {
 }
 
 /// Windows at anchors about `spacing` apart, plus both file ends.
-pub(crate) fn cut(path: &str, text: &str, window: usize, spacing: usize) -> Vec<Window> {
+pub(crate) fn cut(
+    path: &str,
+    text: &str,
+    window: usize,
+    spacing: usize,
+    skip_mods: bool,
+) -> Vec<Window> {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let Some(last) = lines.len().checked_sub(window) else {
         return Vec::new();
     };
+    let decl = skip_mods.then(|| mod_items(path, text));
+    let is_decl = |i: usize| decl.as_ref().is_some_and(|d| d[i]);
     let hashes: Vec<u64> = lines.iter().map(|l| line_hash(l)).collect();
     // Runs of 2s - 1 lines give anchors about s apart.
     let mut starts: Vec<usize> = winnow(&hashes, 2 * spacing.max(1) - 1);
@@ -57,9 +65,9 @@ pub(crate) fn cut(path: &str, text: &str, window: usize, spacing: usize) -> Vec<
         .into_iter()
         .filter_map(|s| {
             let chunk = &lines[s..s + window];
-            // Mostly blank lines or braces: nothing worth comparing.
-            let code = chunk.iter().filter(|l| l.len() > SUBSTANTIVE).count();
-            (code * 2 >= window).then(|| Window {
+            // Mostly blanks, braces or `mod x;`: nothing worth comparing.
+            let code = (s..s + window).filter(|&i| lines[i].len() > SUBSTANTIVE && !is_decl(i));
+            (code.count() * 2 >= window).then(|| Window {
                 path: path.to_string(),
                 line: s + 1,
                 text: chunk.join("\n"),

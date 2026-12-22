@@ -1,5 +1,12 @@
 //! Line shapes, merge conflicts and globs, for tools/lint and tools/simcheck.
 
+mod mods;
+
+#[cfg(test)]
+mod mods_test;
+
+pub use mods::mod_items;
+
 use std::iter::Peekable;
 use std::str::Chars;
 

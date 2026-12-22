@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::files::{Source, spec_places};
 use crate::{LIMITS, Violation};
-use stickler_shape::shape;
+use stickler_shape::{mod_items, shape};
 
 /// Shapes longer than this count as code.
 const SUBSTANTIVE: usize = 3;
@@ -16,6 +16,8 @@ struct Shaped<'a> {
     line: Vec<usize>,
     shape: Vec<String>,
     hash: Vec<u64>,
+    /// Lines of `mod x;`, when the check skips them.
+    decl: Vec<bool>,
 }
 
 fn hash_str(s: &str) -> u64 {
@@ -36,13 +38,15 @@ fn hash_run(hashes: &[u64]) -> u64 {
     h
 }
 
-fn shaped(src: &Source) -> Shaped<'_> {
+fn shaped(src: &Source, skip_mods: bool) -> Shaped<'_> {
+    let decl = skip_mods.then(|| mod_items(&src.path, &src.text));
     let mut out = Shaped {
         src,
         ext: src.path.rsplit_once('.').map_or("", |(_, e)| e),
         line: Vec::new(),
         shape: Vec::new(),
         hash: Vec::new(),
+        decl: Vec::new(),
     };
     let mut fields = false;
     for (i, l) in src.text.lines().enumerate() {
@@ -52,6 +56,7 @@ fn shaped(src: &Source) -> Shaped<'_> {
         }
         fields &= !t.starts_with('}');
         out.line.push(i + 1);
+        out.decl.push(decl.as_ref().is_some_and(|d| d[i]));
         let s = if fields { named(t) } else { shape(t) };
         out.hash.push(hash_str(&s));
         out.shape.push(s);
@@ -70,9 +75,10 @@ fn named(line: &str) -> String {
     }
 }
 
-/// False for field lists, tables and runs of mostly braces.
-fn worth(run: &[String]) -> bool {
-    let code = run.iter().filter(|s| s.len() > SUBSTANTIVE).count();
+/// False for field lists, tables, braces and `mod x;` lists.
+fn worth(run: &[String], decl: &[bool]) -> bool {
+    let lines = run.iter().zip(decl);
+    let code = lines.filter(|(s, d)| s.len() > SUBSTANTIVE && !**d).count();
     let repeats = run.windows(2).filter(|w| w[0] == w[1]).count();
     code * 2 >= run.len() && repeats * 2 < run.len()
 }
@@ -91,7 +97,7 @@ fn places<'a>(
         let mut keys = HashSet::new();
         for file in files.iter().filter(|f| set.contains(&f.src.path)) {
             for s in 0..file.shape.len().saturating_sub(len - 1) {
-                if worth(&file.shape[s..s + len]) {
+                if worth(&file.shape[s..s + len], &file.decl[s..s + len]) {
                     keys.insert((file.ext, hash_run(&file.hash[s..s + len])));
                 }
             }
@@ -109,7 +115,7 @@ fn places<'a>(
                 continue;
             }
             let run = &file.shape[s..s + len];
-            if !worth(run) {
+            if !worth(run, &file.decl[s..s + len]) {
                 continue;
             }
             let bucket = found.entry((file.ext, h)).or_default();
@@ -136,7 +142,12 @@ fn places<'a>(
 type Done = Vec<(usize, usize, usize)>;
 
 /// Longest steps go first. Each region reports once.
-pub fn check(sources: &[Source], touched: Option<&BTreeSet<String>>, out: &mut Vec<Violation>) {
+pub fn check(
+    sources: &[Source],
+    touched: Option<&BTreeSet<String>>,
+    skip_mods: bool,
+    out: &mut Vec<Violation>,
+) {
     let exts: Option<HashSet<&str>> = touched.map(|set| {
         set.iter()
             .map(|p| p.rsplit_once('.').map_or("", |(_, e)| e))
@@ -147,7 +158,7 @@ pub fn check(sources: &[Source], touched: Option<&BTreeSet<String>>, out: &mut V
         let ext = s.path.rsplit_once('.').map_or("", |(_, e)| e);
         exts.as_ref().is_none_or(|e| e.contains(ext)) && stickler_shape::conflict(&s.text).is_none()
     });
-    let files: Vec<Shaped> = resolved.map(shaped).collect();
+    let files: Vec<Shaped> = resolved.map(|s| shaped(s, skip_mods)).collect();
     let mut steps = LIMITS.shape_steps.clone();
     steps.sort_by(|a, b| b.cmp(a));
     let mut done = Done::new();
