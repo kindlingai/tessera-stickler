@@ -49,7 +49,7 @@ pub fn mod_items(path: &str, text: &str) -> Vec<bool> {
     if !path.ends_with(".rs") || !lines.iter().any(maybe) {
         return found;
     }
-    // A file that does not parse gets no exception.
+    // Every line counts when a file does not parse.
     let Ok(file) = syn::parse_file(text) else {
         return found;
     };

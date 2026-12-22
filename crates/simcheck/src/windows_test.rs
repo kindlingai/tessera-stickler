@@ -29,5 +29,5 @@ fn mod_lists_skipped() {
     let list = "#[cfg(test)]\nmod a;\npub mod b;\n";
     assert!(count(list, true) == 0 && count(list, false) > 0);
     assert!(count("mod a {\nfn b() {}\n}\n", true) > 0);
-    assert!(count("pub use a::b;\n", true) > 0);
+    assert!(count("pub use a::b;\npub use a::{b, c};\n", true) > 0);
 }
