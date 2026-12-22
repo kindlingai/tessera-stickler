@@ -11,11 +11,17 @@ pub struct Allow {
     pub reason: String,
 }
 
-/// Index of the layer whose directory prefix holds `dir`.
+/// Index of the layer with the longest prefix holding `dir`.
 fn layer_of(layers: &[Vec<String>], dir: &str) -> Option<usize> {
-    layers
-        .iter()
-        .position(|prefixes| prefixes.iter().any(|p| dir.starts_with(p.as_str())))
+    let mut best: Option<(usize, usize)> = None;
+    for (i, prefixes) in layers.iter().enumerate() {
+        for p in prefixes {
+            if dir.starts_with(p.as_str()) && best.is_none_or(|(_, len)| p.len() > len) {
+                best = Some((i, p.len()));
+            }
+        }
+    }
+    best.map(|(i, _)| i)
 }
 
 pub fn check(pkgs: &[Pkg], layers: &[Vec<String>], allow: &[Allow], out: &mut Vec<Violation>) {

@@ -113,3 +113,16 @@ fn facade_and_placement() {
     ];
     assert_eq!(shape(), want);
 }
+
+#[test]
+fn longest_prefix_wins() {
+    let layers = vec![vec!["a/".into()], vec!["a/high/".into(), "b/".into()]];
+    let pkgs = [
+        pkg("low", "a/low/", &[]),
+        pkg("peer", "b/peer/", &[]),
+        pkg("high", "a/high/", &[("peer", Kind::Normal)]),
+    ];
+    let mut out = Vec::new();
+    check(&pkgs, &layers, &[], &mut out);
+    assert!(out.is_empty());
+}
