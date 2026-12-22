@@ -10,12 +10,16 @@ use crate::audit::workspace::{Kind, Pkg};
 fn named<'a>(files: &'a [File], p: &Pkg, dep: &str, kind: Kind) -> Option<BTreeSet<&'a str>> {
     let mut items = BTreeSet::new();
     for f in files.iter().filter(|f| f.pkg.name == p.name) {
-        let list = if kind == Kind::Normal {
-            &f.code
+        let lists: &[&[super::Named]] = if kind == Kind::Normal {
+            &[&f.code, &f.testing]
         } else {
-            &f.test
+            &[&f.test]
         };
-        for n in list.iter().filter(|n| n.segs[0] == dep) {
+        for n in lists
+            .iter()
+            .flat_map(|l| l.iter())
+            .filter(|n| n.segs[0] == dep)
+        {
             match n.segs[1].as_str() {
                 "*" | "_" => return None,
                 "self" => {}
@@ -41,11 +45,12 @@ pub struct Thin {
 fn surface(files: &[File], dep: &str) -> usize {
     let mut all = BTreeSet::new();
     for f in files.iter().filter(|f| f.pkg.name.replace('-', "_") != dep) {
-        let paths = f.code.iter().chain(&f.test);
+        let paths = f.code.iter().chain(&f.testing).chain(&f.test);
         all.extend(
             paths
                 .filter(|n| n.segs[0] == dep)
-                .map(|n| n.segs[1].as_str()),
+                .map(|n| n.segs[1].as_str())
+                .filter(|&name| !matches!(name, "*" | "_" | "self")),
         );
     }
     all.len()

@@ -130,8 +130,25 @@ pub(crate) fn placement(
         let Some(mine) = layer_of(layers, &p.dir) else {
             continue;
         };
-        let normal = p.deps.iter().filter(|d| d.kind == Kind::Normal);
-        let dirs = normal.filter_map(|d| pkgs.iter().find(|q| q.name == d.name));
+        let used = pkgs.iter().flat_map(|q| &q.deps).any(|d| d.name == p.name);
+        if !used {
+            continue;
+        }
+        let has_normal = p
+            .deps
+            .iter()
+            .filter(|d| d.kind == Kind::Normal)
+            .filter_map(|d| pkgs.iter().find(|q| q.name == d.name))
+            .any(|q| !q.is_macro);
+        if !has_normal {
+            continue;
+        }
+        let dirs = p
+            .deps
+            .iter()
+            .filter(|d| d.kind != Kind::Build)
+            .filter_map(|d| pkgs.iter().find(|q| q.name == d.name))
+            .filter(|q| !q.is_macro);
         let Some(top) = dirs.filter_map(|q| layer_of(layers, &q.dir)).max() else {
             continue;
         };

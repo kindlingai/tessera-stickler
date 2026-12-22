@@ -83,8 +83,17 @@ fn shape() -> Vec<(&'static str, String)> {
         crates: vec!["mid".into()],
     };
     let mut pkgs = ladder();
+    let mut mac = pkg("mac", "a/mac/", &[]);
+    mac.is_macro = true;
     let deps = [("low", Kind::Normal), ("mid", Kind::Dev)];
+    pkgs.push(mac);
     pkgs.push(pkg("top", "b/top/", &deps));
+    pkgs.push(pkg("muser", "b/muser/", &[("mac", Kind::Normal)]));
+    pkgs.push(pkg(
+        "leaf",
+        "b/leaf/",
+        &[("muser", Kind::Normal), ("low", Kind::Normal)],
+    ));
     let mut out = Vec::new();
     facade(&pkgs, &rule, &mut out);
     let layers = [vec!["a/".into()], vec![], vec!["b/".into()]];
@@ -95,7 +104,12 @@ fn shape() -> Vec<(&'static str, String)> {
 #[test]
 fn facade_and_placement() {
     let at = |rule, dir| (rule, format!("b/{dir}/Cargo.toml"));
-    let want = [at("facade", "mid"), at("facade", "top")];
-    let gaps = [at("placement", "mid"), at("placement", "top")];
-    assert_eq!(shape(), [want, gaps].concat());
+    let want = [
+        at("facade", "mid"),
+        at("facade", "top"),
+        at("facade", "muser"),
+        at("facade", "leaf"),
+        at("placement", "mid"),
+    ];
+    assert_eq!(shape(), want);
 }
