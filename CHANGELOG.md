@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.39](https://github.com/kindlingai/tessera-stickler/compare/v0.4.38...v0.4.39) (2026-12-22)
+
+
+### Features
+
+* **lint:** skip module declarations in copy checks ([#96](https://github.com/kindlingai/tessera-stickler/issues/96)) ([cd169d6](https://github.com/kindlingai/tessera-stickler/commit/cd169d6ccc0c8ebf112e70be566e3bf4bfdfc6b4))
+
+
+### Bug Fixes
+
+* **lint:** count library testing modules in thin-edge and align placement with layers ([#93](https://github.com/kindlingai/tessera-stickler/issues/93)) ([1c575de](https://github.com/kindlingai/tessera-stickler/commit/1c575de04e9967ca1fe5acd634d3f31418ce9a12))
+
 ## [0.4.38](https://github.com/kindlingai/tessera-stickler/compare/v0.4.37...v0.4.38) (2026-12-20)
 
 
