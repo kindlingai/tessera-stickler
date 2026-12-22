@@ -70,6 +70,12 @@ fn thin_edges() {
     let lib = "use big::{A, m::B};\nuse big as _;\n";
     let test = ("e/user/tests/t.rs", "use kit::scratch;\n");
     assert!(run(&[("e/user/src/lib.rs", lib), test]).is_empty());
+    let testing_lib = [
+        ("e/user/src/lib.rs", "pub mod testing;\n"),
+        ("e/user/src/testing/a.rs", "use big::{A, B};\n"),
+        test,
+    ];
+    assert!(run(&testing_lib).is_empty());
 }
 
 #[test]

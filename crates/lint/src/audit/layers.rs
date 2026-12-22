@@ -11,11 +11,17 @@ pub struct Allow {
     pub reason: String,
 }
 
-/// Index of the layer whose directory prefix holds `dir`.
+/// Index of the layer with the longest prefix holding `dir`.
 fn layer_of(layers: &[Vec<String>], dir: &str) -> Option<usize> {
-    layers
-        .iter()
-        .position(|prefixes| prefixes.iter().any(|p| dir.starts_with(p.as_str())))
+    let mut best: Option<(usize, usize)> = None;
+    for (i, prefixes) in layers.iter().enumerate() {
+        for p in prefixes {
+            if dir.starts_with(p.as_str()) && best.is_none_or(|(_, len)| p.len() > len) {
+                best = Some((i, p.len()));
+            }
+        }
+    }
+    best.map(|(i, _)| i)
 }
 
 pub fn check(pkgs: &[Pkg], layers: &[Vec<String>], allow: &[Allow], out: &mut Vec<Violation>) {
@@ -130,8 +136,25 @@ pub(crate) fn placement(
         let Some(mine) = layer_of(layers, &p.dir) else {
             continue;
         };
-        let normal = p.deps.iter().filter(|d| d.kind == Kind::Normal);
-        let dirs = normal.filter_map(|d| pkgs.iter().find(|q| q.name == d.name));
+        let used = pkgs.iter().flat_map(|q| &q.deps).any(|d| d.name == p.name);
+        if !used {
+            continue;
+        }
+        let has_normal = p
+            .deps
+            .iter()
+            .filter(|d| d.kind == Kind::Normal)
+            .filter_map(|d| pkgs.iter().find(|q| q.name == d.name))
+            .any(|q| !q.is_macro);
+        if !has_normal {
+            continue;
+        }
+        let dirs = p
+            .deps
+            .iter()
+            .filter(|d| d.kind != Kind::Build)
+            .filter_map(|d| pkgs.iter().find(|q| q.name == d.name))
+            .filter(|q| !q.is_macro);
         let Some(top) = dirs.filter_map(|q| layer_of(layers, &q.dir)).max() else {
             continue;
         };

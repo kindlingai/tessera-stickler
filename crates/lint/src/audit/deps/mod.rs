@@ -32,6 +32,8 @@ pub struct File<'a> {
     pub rel: &'a str,
     /// Paths outside tests and `testing` modules.
     pub code: Vec<Named>,
+    /// Paths inside non-test `testing` modules.
+    pub testing: Vec<Named>,
     pub test: Vec<Named>,
     pub(crate) exports: Vec<reexport::Export>,
 }
@@ -128,27 +130,46 @@ pub fn scan(tokens: TokenStream, out: &mut Vec<Named>) {
     }
 }
 
-/// Splits items into test and other code.
-fn split(items: &[Item], code: &mut Vec<Named>, test: &mut Vec<Named>) {
+/// Splits items into code, `testing` modules and tests.
+fn split(
+    items: &[Item],
+    in_testing: bool,
+    code: &mut Vec<Named>,
+    testing: &mut Vec<Named>,
+    test: &mut Vec<Named>,
+) {
     for item in items {
-        let testing = matches!(item, Item::Mod(m) if m.ident == "testing");
-        if testing || attrs_of(item).iter().any(is_test) {
+        if attrs_of(item).iter().any(is_test) {
             scan(item.to_token_stream(), test);
+        } else if let Item::Mod(m) = item
+            && m.ident == "testing"
+        {
+            if let Some((_, inner)) = &m.content {
+                split(inner, true, code, testing, test);
+            } else {
+                scan(item.to_token_stream(), testing);
+            }
         } else if let Item::Mod(m) = item
             && let Some((_, inner)) = &m.content
         {
-            split(inner, code, test);
+            split(inner, in_testing, code, testing, test);
+        } else if in_testing {
+            scan(item.to_token_stream(), testing);
         } else {
             scan(item.to_token_stream(), code);
         }
     }
 }
 
-/// Tests, benches, examples and `testing` modules.
+/// Tests, benches and examples.
 fn is_test_path(rel: &str) -> bool {
     let dirs = ["tests/", "benches/", "examples/"];
-    let testing = rel.contains("/testing/") || rel.ends_with("/testing.rs");
-    dirs.iter().any(|d| rel.starts_with(d)) || is_test_file(rel) || testing
+    dirs.iter().any(|d| rel.starts_with(d)) || is_test_file(rel)
+}
+
+/// Library files under a `testing` module.
+fn is_testing_path(rel: &str) -> bool {
+    rel.contains("/testing/") || rel.ends_with("/testing.rs")
 }
 
 pub(crate) struct Collector<'a> {
@@ -177,12 +198,24 @@ impl<'a> Collector<'a> {
             return;
         };
         let rel = &src.path[pkg.dir.len()..];
-        let (mut code, mut test) = (Vec::new(), Vec::new());
+        let (mut code, mut testing, mut test) = (Vec::new(), Vec::new(), Vec::new());
         if is_test_path(rel) {
             let Some(tokens) = parsed.tokens() else {
                 return;
             };
             scan(tokens, &mut test);
+        } else if is_testing_path(rel) {
+            if !src.text.contains("#[") {
+                let Some(tokens) = parsed.tokens() else {
+                    return;
+                };
+                scan(tokens, &mut testing);
+            } else {
+                let Some(file) = parsed.ast() else {
+                    return;
+                };
+                split(&file.items, true, &mut code, &mut testing, &mut test);
+            }
         } else if !src.text.contains("test") {
             let Some(tokens) = parsed.tokens() else {
                 return;
@@ -192,7 +225,7 @@ impl<'a> Collector<'a> {
             let Some(file) = parsed.ast() else {
                 return;
             };
-            split(&file.items, &mut code, &mut test);
+            split(&file.items, false, &mut code, &mut testing, &mut test);
         }
         let exports = if !code.is_empty() && !is_target(rel) && src.text.contains("pub use") {
             let own = pkg.name.replace('-', "_");
@@ -208,6 +241,7 @@ impl<'a> Collector<'a> {
             src,
             rel,
             code,
+            testing,
             test,
             exports,
         });

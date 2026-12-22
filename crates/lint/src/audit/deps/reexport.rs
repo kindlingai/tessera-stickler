@@ -104,7 +104,13 @@ fn reached<'a>(files: &'a [File], me: &Pkg) -> Reach<'a> {
     for f in files {
         let outside = f.pkg.name != me.name || is_target(f.rel);
         let via = if outside { ident.as_str() } else { "$crate" };
-        for n in f.code.iter().chain(&f.test).filter(|n| n.segs[0] == via) {
+        for n in f
+            .code
+            .iter()
+            .chain(&f.testing)
+            .chain(&f.test)
+            .filter(|n| n.segs[0] == via)
+        {
             let mut segs = &n.segs[1..];
             if let Some((last, module)) = segs.split_last()
                 && last == "*"
