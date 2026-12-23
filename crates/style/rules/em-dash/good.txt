@@ -1,4 +1,4 @@
-The model is fast and small.
+The model loads in 2 seconds and uses 4 GB.
 ---
 Pages 3–5 cover setup.
 ---

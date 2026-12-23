@@ -15,3 +15,7 @@ Stop guessing, start shipping.
 Less setup, more building.
 ---
 # Less setup, more building
+---
+Every run is checked, not just the last.
+---
+The file is allocated, not just sized.

@@ -1,15 +1,15 @@
-The file does not exist, but the loader creates one.
+Every run is checked, including the first.
 ---
-The value is not a number, but the parser accepts it.
+The file is allocated at full size.
 ---
-It is a platform.
+The loader creates the file if it is missing.
+---
+The parser reads `NaN` as a missing value.
+---
+The lock is not held here, but the caller checks the version again before it writes.
 ---
 This call does not take the lock.
 ---
 The run uses less memory and more disk.
 ---
 Stop the server, then start it again.
----
-Every run is checked, not just the last.
----
-The file is allocated, not just sized.

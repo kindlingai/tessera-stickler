@@ -1,9 +1,9 @@
-It is fast, simple, and reliable.
+Each key is short, stable, and unique.
 ---
 It reads rows, columns and cells. It writes names, sizes and dates.
 ---
-It is fast, simple, and reliable.
+Each key is short, stable, and unique.
 
-The API is clean, small, and stable.
+The output is small, flat, and readable.
 ---
-It is fast, small, simple, and reliable. The API is clean, small, new, and stable.
+Each key is short, plain, stable, and unique. The output is small, flat, new, and stable.

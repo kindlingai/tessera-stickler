@@ -37,8 +37,7 @@ banned-word*: landscape !(mode|orientation|layout|page|pages|view|image|images|p
 banned-word*: landscapes
 em-dash*: <EmDash>
 negation-foil*: not <Word>+? , but <Prep|Det|Adj|Noun|Possessive|Hyphen|Num|Conj|Adverb>+ (.)
-negation-foil*: !(,|and|or) <Word> (not|n't|n’t) (just|merely|simply)
-negation-foil*: ^ not (just|merely|simply)
+negation-foil*: (not|n't|n’t) (just|merely|simply)
 negation-foil*: (not|n't|n’t) only <Word>+? but
 negation-foil*: (not|n't|n’t) <Word>+? , (it|this|that|they) (is|are|'s|’s|'re|’re)
 negation-foil*: ^ stop <Verb|Noun> <Word>*? , (start|begin) <Verb|Noun>

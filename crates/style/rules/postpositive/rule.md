@@ -6,5 +6,4 @@ with a verb.
     Security, built in.
     The server encrypts each request.
 
-A label that says how its data is arranged or used passes: "Rows, sorted by
-key", "One question, ready to lay out."
+A label that says how its data is arranged passes: "Rows, sorted by key."

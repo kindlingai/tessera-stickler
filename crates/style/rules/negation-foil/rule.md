@@ -3,19 +3,21 @@
 The sentence denies one thing to make another sound larger. Drop the denied
 half and state the claim.
 
-    It is not a library, but a platform.
-    It is a platform.
+    It is not just a cache, but a storage layer.
+    It writes each row to disk and keeps recent rows in memory.
 
 The shapes:
 
 - "not X, but Y", where Y is a phrase with no verb of its own.
-- "is not just X", "not only X but Y".
+- "not just X", "not only X but Y".
 - "not X, it's Y".
 - "Stop X, start Y" and "Less X, more Y".
 
-"not" with a second full clause is a plain fact and passes: "The file does not
-exist, but the loader creates one." So does "not just" after a comma, which
-widens a fact: "Every run is checked, not just the last."
+"Every run is checked, not just the last" has the same shape. Name the case
+that surprises: "Every run is checked, including the first."
+
+"not" before a second full clause passes: "The lock is not held here, but the
+caller checks the version again before it writes."
 
 See [hidden-negation](../hidden-negation/rule.md) for a negation shaped as a
 positive claim.
