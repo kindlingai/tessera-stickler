@@ -93,7 +93,7 @@ pub(crate) fn apply_ignore(lines: &mut [String]) {
             .get(1)
             .and_then(|m| m.as_str().parse().ok())
             .unwrap_or(1);
-        let own_line = line[1..caps.get(0).map_or(0, |m| m.start())]
+        let own_line = line[1..][..caps.get(0).map_or(0, |m| m.start())]
             .trim()
             .is_empty();
         line.replace_range(..1, "!");

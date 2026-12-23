@@ -1,0 +1,3 @@
+It is fast, simple, and reliable. The API is clean, small, and stable.
+---
+Fast, simple and reliable. A clean, small, and stable API.

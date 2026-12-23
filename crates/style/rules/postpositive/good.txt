@@ -1,0 +1,9 @@
+The report is ready when the job ends.
+---
+Rows, sorted by key.
+---
+The table, built in one pass from the index.
+---
+The server encrypts each request.
+---
+The prompt for `messages`, ready for the next turn.

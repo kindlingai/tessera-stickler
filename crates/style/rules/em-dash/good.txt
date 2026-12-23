@@ -1,0 +1,7 @@
+The model loads in 2 seconds and uses 4 GB.
+---
+Pages 3–5 cover setup.
+---
+A two-step build.
+---
+The `—` character splits a title.

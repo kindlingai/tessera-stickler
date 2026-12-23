@@ -1,0 +1,7 @@
+The daemon batches requests, enabling teams to serve more users.
+---
+The loader maps the file, ensuring fast starts.
+---
+It ships one binary, making deployment simple.
+---
+The cache holds each result, thereby allowing quick replies.

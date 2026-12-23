@@ -1,0 +1,15 @@
+Every run is checked, including the first.
+---
+The file is allocated at full size.
+---
+The loader creates the file if it is missing.
+---
+The parser reads `NaN` as a missing value.
+---
+The lock is not held here, but the caller checks the version again before it writes.
+---
+This call does not take the lock.
+---
+The run uses less memory and more disk.
+---
+Stop the server, then start it again.

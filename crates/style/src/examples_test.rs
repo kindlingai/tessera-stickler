@@ -58,10 +58,20 @@ fn rules_load() {
         ids,
         [
             "agent-passive",
+            "banned-word",
             "chained-clause",
+            "colon-headline",
             "echo-clause",
+            "em-dash",
+            "empathy-opener",
             "end-verb",
             "hidden-negation",
+            "micro-question",
+            "negation-foil",
+            "participial-tail",
+            "postpositive",
+            "range-opener",
+            "rule-of-three",
             "what-clause"
         ]
     );

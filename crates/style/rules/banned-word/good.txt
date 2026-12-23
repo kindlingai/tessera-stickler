@@ -1,0 +1,24 @@
+The test harness runs each case.
+---
+Shared harness for decode parity.
+---
+Checks on crafted inputs.
+---
+Crafted 8-row matrix: random, ties.
+---
+The script needs elevated privileges.
+---
+The guard unlocks the mutex on drop.
+---
+Unlock files before the move.
+---
+The link navigates to the settings page.
+---
+Print the table in landscape mode.
+---
+The page quotes `seamless` as a bad word.
+---
+harness covered every group
+---
+<!-- prose: ignore -->
+A seamless start.
