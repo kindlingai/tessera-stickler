@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.40](https://github.com/kindlingai/tessera-stickler/compare/v0.4.39...v0.4.40) (2026-12-23)
+
+
+### Features
+
+* **style:** add ten copy-voice rules ([#97](https://github.com/kindlingai/tessera-stickler/issues/97)) ([0ed24c1](https://github.com/kindlingai/tessera-stickler/commit/0ed24c1b619abc449f9c3fa5e7c144666eb957d0))
+
 ## [0.4.39](https://github.com/kindlingai/tessera-stickler/compare/v0.4.38...v0.4.39) (2026-12-22)
 
 
