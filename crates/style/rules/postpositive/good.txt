@@ -1,0 +1,11 @@
+The report is ready when you are.
+---
+Rows, sorted by key.
+---
+The table, built in one pass from the index.
+---
+The server encrypts each request.
+---
+The prompt for `messages`, ready for the next turn.
+---
+One question, ready to lay out.

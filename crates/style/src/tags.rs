@@ -4,6 +4,7 @@ use crate::diff::Hunk;
 use crate::pattern;
 use crate::prose::{comment, is_prose_file, strings};
 use fancy_regex::Regex;
+use std::collections::HashMap;
 use std::path::Path;
 use tessera_tasks::{Error, Tagger};
 
@@ -17,9 +18,13 @@ pub struct Hit {
 pub struct Rule {
     id: String,
     re: Regex,
+    text: bool,
+    headings: bool,
+    /// Hits that pass in one block.
+    allowed: usize,
 }
 
-/// Rules from a file of `<rule>: <pattern>` lines.
+/// Rules from a tags.txt file, which describes its format.
 pub fn load(path: &Path) -> Result<Vec<Rule>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut out = Vec::new();
@@ -30,16 +35,23 @@ pub fn load(path: &Path) -> Result<Vec<Rule>, String> {
         let (id, pat) = line
             .split_once(": ")
             .ok_or_else(|| format!("no ': ' in {line:?}"))?;
+        let (id, allowed) = match id.split_once('>') {
+            Some((id, n)) => (id, n.parse().map_err(|e| format!("{line:?}: {e}"))?),
+            None => (id, 0),
+        };
         out.push(Rule {
-            id: id.to_string(),
+            id: id.trim_end_matches(['#', '*']).to_string(),
             re: pattern::compile(pat)?,
+            text: !id.ends_with('#'),
+            headings: id.ends_with(['#', '*']),
+            allowed,
         });
     }
     Ok(out)
 }
 
-/// Added prose without markers, headings or tables. Code is `Foo`.
-fn prose_lines(h: &Hunk) -> Vec<(usize, String)> {
+/// Added headings or other prose, without markers or tables.
+fn prose_lines(h: &Hunk, headings: bool) -> Vec<(usize, String)> {
     let marker = Regex::new(r"^\s*(//+!?|#+|/?\*+)\s?").expect("valid");
     let code = Regex::new(r"`[^`]*`").expect("valid");
     let markdown = is_prose_file(&h.path);
@@ -50,7 +62,7 @@ fn prose_lines(h: &Hunk) -> Vec<(usize, String)> {
             continue;
         }
         let heading = markdown && line.trim_start().starts_with('#');
-        let Some(text) = comment(&h.path, line).filter(|_| !heading) else {
+        let Some(text) = comment(&h.path, line).filter(|_| heading == headings) else {
             continue;
         };
         let text = marker.replace(&text, "");
@@ -79,15 +91,22 @@ fn string_lines(h: &Hunk) -> Vec<(usize, String)> {
 
 /// Tag-rule hits on added prose, by comment block.
 pub fn check(h: &Hunk, tagger: &mut Tagger, rules: &[Rule]) -> Result<Vec<Hit>, Error> {
-    let lines = prose_lines(h);
+    let lines = prose_lines(h, false);
+    let (for_text, for_headings): (Vec<&Rule>, Vec<&Rule>) = (
+        rules.iter().filter(|r| r.text).collect(),
+        rules.iter().filter(|r| r.headings).collect(),
+    );
     let mut out = Vec::new();
-    for (n, text) in string_lines(h) {
-        out.extend(block(&[(n, text)], tagger, rules)?);
+    for line in string_lines(h) {
+        out.extend(block(&[line], tagger, &for_text)?);
+    }
+    for line in prose_lines(h, true) {
+        out.extend(block(&[line], tagger, &for_headings)?);
     }
     let mut start = 0;
     for i in 1..=lines.len() {
         if i == lines.len() || lines[i].0 != lines[i - 1].0 + 1 {
-            out.extend(block(&lines[start..i], tagger, rules)?);
+            out.extend(block(&lines[start..i], tagger, &for_text)?);
             start = i;
         }
     }
@@ -98,7 +117,7 @@ pub fn check(h: &Hunk, tagger: &mut Tagger, rules: &[Rule]) -> Result<Vec<Hit>, 
 fn block(
     lines: &[(usize, String)],
     tagger: &mut Tagger,
-    rules: &[Rule],
+    rules: &[&Rule],
 ) -> Result<Vec<Hit>, Error> {
     let (mut text, mut starts) = (String::new(), Vec::new());
     for (n, line) in lines {
@@ -133,9 +152,15 @@ fn block(
         }
     }
     let mut out = Vec::new();
+    let mut passed: HashMap<&str, usize> = HashMap::new();
     for (start, s) in sentences.iter().filter(|(_, s)| !s.is_empty()) {
         for r in rules {
             if let Ok(Some(m)) = r.re.find(s) {
+                let count = passed.entry(&r.id).or_default();
+                if *count < r.allowed {
+                    *count += 1;
+                    continue;
+                }
                 let words = m
                     .as_str()
                     .split_whitespace()

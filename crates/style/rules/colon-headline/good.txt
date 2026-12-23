@@ -1,0 +1,15 @@
+# Usage reports
+---
+## Phase 1: setup
+---
+## daemon: disk recovery
+---
+## Persistence: prefixes and counts
+---
+## The pseudo engine: no GPU
+---
+## `lint.toml`: the keys
+---
+## What changed:
+---
+Analytics: reimagined.

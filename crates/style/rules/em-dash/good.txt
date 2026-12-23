@@ -1,0 +1,7 @@
+The model is fast and small.
+---
+Pages 3–5 cover setup.
+---
+A two-step build.
+---
+The `—` character splits a title.

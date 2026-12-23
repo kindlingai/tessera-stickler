@@ -1,0 +1,9 @@
+It is fast, simple, and reliable.
+---
+It reads rows, columns and cells. It writes names, sizes and dates.
+---
+It is fast, simple, and reliable.
+
+The API is clean, small, and stable.
+---
+It is fast, small, simple, and reliable. The API is clean, small, new, and stable.

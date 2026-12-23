@@ -75,6 +75,8 @@ simcheck_seconds = { staged = 60, range = 300 }
 # Style rule files and the tag patterns they use.
 style.rules = "crates/style/rules"
 style.tags = "crates/style/tags.txt"
+# Generated files the style rules skip.
+style.skip = ["CHANGELOG.md"]
 
 # Run the crate-name clash audit over tessera-publish merge groups.
 publish_groups = false

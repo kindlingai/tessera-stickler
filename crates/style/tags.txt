@@ -2,6 +2,8 @@
 # An element is `<Class|Class>`, a word, `(a|b)`, `!<Class>` for a token
 # that must not follow, or `^` for the sentence start. A `*`, `+` or `?`
 # may follow. Classes are in src/pattern.rs.
+# A rule reads text. `<rule>#` reads Markdown headings, `<rule>*` both.
+# `<rule>>N` passes the first N hits in a paragraph or comment block.
 agent-passive: <Be> <Adverb>* !<Arith> <Verb-PastParticiple> by <Det>* <Adj>* !<Action> !<Identifier> <Noun>
 hidden-negation: <ContentVerb> <Adverb>? no <Adj>* <Noun>
 hidden-negation: ^ only <Det>* <Adj|Noun|Possessive|Hyphen>* <Noun> <Adverb>? <Verb-Finite>
@@ -18,3 +20,49 @@ end-verb: (holds|takes|carries) (.)
 end-verb: !<Noun> (hold|take|carry) (.)
 hidden-negation: ^ no <Adj|Noun>* <Noun> <Adverb>? !<Be> <Verb-Finite>
 hidden-negation: !(unless) <Word> no <Adj|Noun>* <Noun> <Adverb>? !<Be> <Verb-Finite>
+banned-word*: (empower|empowers|empowered|empowering|leverage|leverages|leveraged|leveraging|delve|delves|delved|delving|streamline|streamlines|streamlined|streamlining|supercharge|supercharges|supercharged|supercharging|reimagine|reimagines|reimagined|reimagining|revolutionize|revolutionizes|revolutionized|revolutionizing|revolutionise|revolutionises|revolutionised|revolutionising|unleash|unleashes|unleashed|unleashing)
+banned-word*: (seamless|seamlessly|effortless|effortlessly|frictionless|frictionlessly|robust|robustly|robustness|bespoke|holistic|holistically|transformative)
+banned-word*: (ecosystem|ecosystems|paradigm|paradigms|journey|journeys|realm|realms|testament|testaments)
+banned-word*: cutting <Hyphen>? edge
+banned-word*: (elevate|elevates|elevating)
+banned-word*: !<Adj> elevated
+banned-word*: !<Noun|Adj> (harness|harnesses|harnessed|harnessing) <Det|Adj|Noun>
+banned-word*: !<Noun|Adj> (craft|crafts|crafting)
+banned-word*: !<Adj> crafted !<Noun|Adj|Num>
+banned-word*: <Adverb> crafted
+banned-word*: !<Noun> (unlock|unlocks|unlocked|unlocking) !<Det> !(mutex|mutexes|lock|locks|rwlock|file|files|key|keys|keychain|device|devices|account|accounts|session|screen|wallet|door|bootloader|vault) !<Identifier> <Adj|Noun>
+banned-word*: !<Noun> (unlock|unlocks|unlocked|unlocking) <Det> !(mutex|mutexes|lock|locks|rwlock|file|files|key|keys|keychain|device|devices|account|accounts|session|screen|wallet|door|bootloader|vault) !<Identifier> <Adj|Noun>
+banned-word*: (navigate|navigates|navigated|navigating) <Det|Adj|Noun>
+banned-word*: landscape !(mode|orientation|layout|page|pages|view|image|images|photo|photos)
+banned-word*: landscapes
+em-dash*: <EmDash>
+negation-foil*: not <Word>+? , but <Prep|Det|Adj|Noun|Possessive|Hyphen|Num|Conj|Adverb>+ (.)
+negation-foil*: !(,|and|or) <Word> (not|n't|n’t) (just|merely|simply)
+negation-foil*: ^ not (just|merely|simply)
+negation-foil*: (not|n't|n’t) only <Word>+? but
+negation-foil*: (not|n't|n’t) <Word>+? , (it|this|that|they) (is|are|'s|’s|'re|’re)
+negation-foil*: ^ stop <Verb|Noun> <Word>*? , (start|begin) <Verb|Noun>
+negation-foil*: ^ (less|fewer) <Word>+? , more
+participial-tail: , (thereby|thus)? (enabling|ensuring|allowing|empowering|helping|making|letting|fostering|highlighting|underscoring|showcasing|demonstrating|boosting)
+postpositive*: <Noun> , ready when
+postpositive*: <Noun> , ready for (production|anything|everyone)
+postpositive*: <Noun> , built in (.)
+postpositive*: <Noun> , made (simple|easy|easier|better)
+postpositive*: <Noun> , done (right|better|differently)
+postpositive*: ^ <Det|Adj|Noun|Hyphen>+ , (simplified|reimagined|reinvented|redefined|perfected|solved|evolved) (.)
+micro-question: ^ <Conj>? (the|my|our) <Adj>* <Noun> (?)
+micro-question: ^ (sound|sounds) familiar (?)
+range-opener*: ^ from <Adj|Noun|Hyphen|Possessive>+ to <Adj|Noun|Hyphen|Possessive>+ (,|.)
+range-opener*: (everything|anything) from <Word>+? to
+range-opener*: ^ whether (you|your)
+colon-headline#: : <Adverb>? <Verb-PastParticiple> (.)
+colon-headline#: : (built|made|designed|done|finally|introducing|meet|welcome|your|our|where)
+colon-headline#: : <Word>* (for|without) (everyone|anyone|all|limits|compromise)
+colon-headline#: : <Det> (future|power|art|new|better|smarter|easier|faster) <Word>*? (of|way|to|for)
+rule-of-three>1: ^ <Adj> , <Adj> ,? and <Adj>
+rule-of-three>1: !(,) <Word> <Adj> , <Adj> ,? and <Adj>
+empathy-opener: ^ we get it (,|.|!)
+empathy-opener: ^ gone are the days
+empathy-opener: ^ in today ('s|’s) <Word>+? (world|landscape|age|era|economy|environment|market)
+empathy-opener: ^ we ('ve|’ve|have) all been (there|here)
+empathy-opener: ^ we (know|understand) how (hard|difficult|frustrating|tough|painful|overwhelming|stressful)

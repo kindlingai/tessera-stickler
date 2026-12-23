@@ -37,6 +37,7 @@ fn class(name: &str) -> Result<String, String> {
         "ContentVerb" => format!(r"(?!(?:{BE}|{HAVE_DO})/){}", tags(VERB)),
         "Arith" => words(ARITH),
         "Action" => format!(r"(?:{ACTIONS}|[^ /]*(?:ation|ition|ction|sion)s?)/[^ ]+ "),
+        "EmDash" => "[^ ]*—[^ ]*/[^ ]+ ".into(),
         // Code spans read as the noun `foo`.
         "Identifier" => r"(?:foo|[^ /]*_[^ /]*)/[^ ]+ ".into(),
         other => return Err(format!("unknown class <{other}>")),

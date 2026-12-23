@@ -1,0 +1,7 @@
+The model is fast — and small.
+---
+The model is fast—and small.
+---
+# Setup — the short version
+---
+The cache — cold at start — fills on the first run.

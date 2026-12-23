@@ -1,0 +1,17 @@
+It is not a library, but a platform.
+---
+It isn't just a library.
+---
+It's not just a library, it's a platform.
+---
+The cache is not only fast but also small.
+---
+This is not about speed, it's about control.
+---
+Not a wrapper, but a runtime.
+---
+Stop guessing, start shipping.
+---
+Less setup, more building.
+---
+# Less setup, more building

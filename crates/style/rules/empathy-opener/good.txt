@@ -1,0 +1,7 @@
+We get it from the cache.
+---
+We know how many rows fit.
+---
+In today's build, two tests fail.
+---
+Deployment takes 14 manual steps.
