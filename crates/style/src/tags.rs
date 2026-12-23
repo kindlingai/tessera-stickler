@@ -24,7 +24,7 @@ pub struct Rule {
     allowed: usize,
 }
 
-/// Rules from a tags.txt file, which describes its format.
+/// Rules from a tags.txt file. Its header describes the format.
 pub fn load(path: &Path) -> Result<Vec<Rule>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut out = Vec::new();
