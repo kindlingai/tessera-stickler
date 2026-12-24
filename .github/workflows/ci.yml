@@ -34,7 +34,7 @@ jobs:
       - run: gh --version
 
   # Picks one of our Macs when one is idle, else GitHub's macos-15.
-  # Fork pull requests get no secrets, so they get macos-15.
+  # GitHub withholds secrets from fork pull requests, which sends them to macos-15.
   pick-mac:
     uses: ./.github/workflows/pick-runner.yml
     with:
