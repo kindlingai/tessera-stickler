@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.41](https://github.com/kindlingai/tessera-stickler/compare/v0.4.40...v0.4.41) (2026-12-24)
+
+
+### Features
+
+* **ci:** add a reusable workflow that falls back when no runner is idle ([#100](https://github.com/kindlingai/tessera-stickler/issues/100)) ([b91b5ea](https://github.com/kindlingai/tessera-stickler/commit/b91b5ea2f2e4d780d6bea5cc608d39e0806db5f3))
+* **ci:** run the Mac tests on our own Macs when one is idle ([#102](https://github.com/kindlingai/tessera-stickler/issues/102)) ([17ff592](https://github.com/kindlingai/tessera-stickler/commit/17ff592b6f487d131a8bdc451860446fd7049db7))
+
 ## [0.4.40](https://github.com/kindlingai/tessera-stickler/compare/v0.4.39...v0.4.40) (2026-12-23)
 
 
