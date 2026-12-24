@@ -7,7 +7,7 @@ const RULE: &str = "tessera_lower::rule!";
 
 const PATH: &str = "maps/add-thing.toml";
 
-/// A file tessera's own maps cite for `RULE`, wherever it lives now.
+/// A file that tessera's own maps cite for `RULE`.
 fn cited(atlas: &Atlas) -> String {
     let mut steps = atlas.maps.iter().flat_map(|m| &m.task.steps);
     let step = steps.find(|s| s.get_ref().with.as_deref() == Some(RULE));
