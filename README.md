@@ -31,7 +31,8 @@ jobs:
 ```
 
 - The secrets belong to the `kindling-ci-manager` App. Without them every job
-  uses the fallback.
+  uses the fallback. Private repositories do not get our organization secrets
+  on GitHub's free plan, so set both as secrets of the repository there.
 - The repository needs access to the runner group of the preferred labels.
 - It works for pools that keep idle runners online. A pool that starts runners
   only when a job arrives never looks idle, so it always gets the fallback.
