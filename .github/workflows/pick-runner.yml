@@ -10,11 +10,11 @@ on:
         required: true
         type: string
       preferred:
-        description: Self-hosted runner label or JSON array of labels. The calling repository needs access to their runner group.
+        description: What runs-on gets when a runner is idle. A label, or JSON labels, or a JSON object with group and labels. The calling repository needs access to that group.
         required: true
         type: string
       fallback:
-        description: Runner label or JSON array of labels to use when no self-hosted runner is idle.
+        description: What runs-on gets otherwise, in the same forms.
         required: true
         type: string
     secrets:
@@ -25,7 +25,7 @@ on:
         required: false
     outputs:
       runs-on:
-        description: The picked labels as JSON. Read them with fromJSON.
+        description: The picked runs-on value as JSON. Read them with fromJSON.
         value: ${{ jobs.pick.outputs.runs-on }}
 
 permissions: {}
@@ -60,7 +60,7 @@ jobs:
           PREFERRED: ${{ inputs.preferred }}
           FALLBACK: ${{ inputs.fallback }}
         run: |
-          to_json() { jq -cn --arg v "$1" '$v | if startswith("[") then fromjson else . end'; }
+          to_json() { jq -cn --arg v "$1" '$v | if test("^[\\[{]") then fromjson else . end'; }
           preferred=$(to_json "$PREFERRED")
           pick=$(to_json "$FALLBACK")
           if [ -z "$GH_TOKEN" ]; then

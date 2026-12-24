@@ -19,7 +19,7 @@ jobs:
     uses: kindlingai/tessera-stickler/.github/workflows/pick-runner.yml@<release commit>
     with:
       runner-prefix: gha-orchard-macos-arm64-
-      preferred: '["macos", "arm64"]'
+      preferred: '{"group": "build-pool", "labels": ["macos", "arm64"]}'
       fallback: macos-26
     secrets:
       CI_GATE_APP_ID: ${{ secrets.CI_GATE_APP_ID }}
@@ -34,6 +34,8 @@ jobs:
   uses the fallback. Private repositories do not get our organization secrets
   on GitHub's free plan, so set both as secrets of the repository there.
 - The repository needs access to the runner group of the preferred labels.
+- Name the group too. Labels alone also match any runner somebody registered on
+  the repository itself.
 - It works for pools that keep idle runners online. A pool that starts runners
   only when a job arrives never looks idle, so it always gets the fallback.
 - A runner can be taken between the check and the build. That build then waits
