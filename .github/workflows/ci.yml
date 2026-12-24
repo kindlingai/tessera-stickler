@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # No runner has this name, so pick-runner.yml must hand back the fallback labels.
+  # Asks for a made-up runner name, to test that pick-runner.yml returns the fallback.
   pick-runner:
     uses: ./.github/workflows/pick-runner.yml
     with:
