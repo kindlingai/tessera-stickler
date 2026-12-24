@@ -14,6 +14,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Without a key, pick-runner.yml must hand back the fallback labels.
+  pick-runner:
+    uses: ./.github/workflows/pick-runner.yml
+    with:
+      runner-prefix: no-such-runner-
+      preferred: '["no-such-label"]'
+      fallback: ubuntu-slim
+
+  pick-runner-fallback:
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on) }}
+    timeout-minutes: 5
+    steps:
+      # The picker needs gh on this image to list the runners.
+      - run: gh --version
+
   test:
     strategy:
       fail-fast: false

@@ -1,0 +1,77 @@
+name: Pick runner
+
+# Picks self-hosted labels when one of those runners is idle, else fallback labels.
+# Any doubt (no key, API error, fork pull request) picks the fallback.
+on:
+  workflow_call:
+    inputs:
+      runner-prefix:
+        description: Start of the self-hosted runner names. GitHub lists scale-set runners without labels.
+        required: true
+        type: string
+      preferred:
+        description: Self-hosted runner label or JSON array of labels. The calling repository needs access to their runner group.
+        required: true
+        type: string
+      fallback:
+        description: Runner label or JSON array of labels to use when no self-hosted runner is idle.
+        required: true
+        type: string
+    secrets:
+      RUNNER_READER_CLIENT_ID:
+        description: Client ID of a GitHub App with only the organization permission "Self-hosted runners, read".
+        required: false
+      RUNNER_READER_PRIVATE_KEY:
+        required: false
+    outputs:
+      runs-on:
+        description: The picked labels as JSON. Read them with fromJSON.
+        value: ${{ jobs.pick.outputs.runs-on }}
+
+permissions: {}
+
+jobs:
+  pick:
+    # Never self-hosted, so it still runs when those machines are down.
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+    env:
+      HAS_KEY: ${{ secrets.RUNNER_READER_PRIVATE_KEY != '' }}
+    steps:
+      - id: token
+        if: env.HAS_KEY == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RUNNER_READER_CLIENT_ID }}
+          private-key: ${{ secrets.RUNNER_READER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-organization-self-hosted-runners: read
+
+      - id: pick
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          ORG: ${{ github.repository_owner }}
+          PREFIX: ${{ inputs.runner-prefix }}
+          PREFERRED: ${{ inputs.preferred }}
+          FALLBACK: ${{ inputs.fallback }}
+        run: |
+          to_json() { jq -cn --arg v "$1" '$v | if startswith("[") then fromjson else . end'; }
+          preferred=$(to_json "$PREFERRED")
+          pick=$(to_json "$FALLBACK")
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No token to read the runners. Using the fallback $pick."
+          # shortcut: a runner can be taken after this check and the job then queues, add a claim step if that happens often.
+          elif ! idle=$(gh api --paginate "orgs/$ORG/actions/runners?per_page=100" \
+            --jq '.runners[] | select(.status == "online" and (.busy | not) and (.name | startswith(env.PREFIX))) | .name'); then
+            echo "::warning::Could not list the runners. Using the fallback $pick."
+          elif [ -z "$idle" ]; then
+            echo "::notice::No idle runner named $PREFIX*. Using the fallback $pick."
+          else
+            pick=$preferred
+            echo "::notice::Found an idle runner. Using $pick."
+          fi
+          echo "runs-on=$pick" >> "$GITHUB_OUTPUT"

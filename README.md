@@ -8,6 +8,35 @@ work on track.
 `stickler` depends on `tessera` and vice-versa. `stickler` updates should always
 track reasonably recent versions of `tessera`.
 
+## Fallback runners
+
+`pick-runner.yml` is a reusable workflow. It picks your self-hosted labels when
+one of those runners is idle, and the fallback labels when none is.
+
+```yaml
+jobs:
+  pick:
+    uses: kindlingai/tessera-stickler/.github/workflows/pick-runner.yml@<release commit>
+    with:
+      runner-prefix: gha-orchard-macos-arm64-
+      preferred: '["macos", "arm64"]'
+      fallback: macos-26
+    secrets:
+      RUNNER_READER_CLIENT_ID: ${{ secrets.RUNNER_READER_CLIENT_ID }}
+      RUNNER_READER_PRIVATE_KEY: ${{ secrets.RUNNER_READER_PRIVATE_KEY }}
+
+  build:
+    needs: pick
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs-on) }}
+```
+
+- The secrets belong to a GitHub App with one organization permission,
+  "Self-hosted runners: read". Without them every job uses the fallback.
+- It works for pools that keep idle runners online. A pool that starts runners
+  only when a job arrives never looks idle, so it always gets the fallback.
+- A runner can be taken between the check and the build. That build then waits
+  in the queue.
+
 <!-- crate table -->
 <table>
 <tr><th>Folder</th><th>Crate</th><th>Description</th></tr>
