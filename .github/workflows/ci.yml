@@ -14,6 +14,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Asks for a made-up runner name, to test that pick-runner.yml returns the fallback.
+  pick-runner:
+    uses: ./.github/workflows/pick-runner.yml
+    with:
+      runner-prefix: no-such-runner-
+      preferred: '["no-such-label"]'
+      fallback: ubuntu-slim
+    secrets:
+      CI_GATE_APP_ID: ${{ secrets.CI_GATE_APP_ID }}
+      CI_GATE_APP_PRIVATE_KEY: ${{ secrets.CI_GATE_APP_PRIVATE_KEY }}
+
+  pick-runner-fallback:
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on) }}
+    timeout-minutes: 5
+    steps:
+      # The picker needs gh on this image to list the runners.
+      - run: gh --version
+
   test:
     strategy:
       fail-fast: false
