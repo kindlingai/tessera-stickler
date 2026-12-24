@@ -33,12 +33,27 @@ jobs:
       # The picker needs gh on this image to list the runners.
       - run: gh --version
 
+  # Picks one of our Macs when one is idle, else GitHub's macos-15.
+  # Fork pull requests get no secrets, so they get macos-15.
+  pick-mac:
+    uses: ./.github/workflows/pick-runner.yml
+    with:
+      runner-prefix: gha-orchard-macos-arm64-
+      preferred: '{"group": "build-pool", "labels": ["macos", "arm64"]}'
+      fallback: macos-15
+    secrets:
+      CI_GATE_APP_ID: ${{ secrets.CI_GATE_APP_ID }}
+      CI_GATE_APP_PRIVATE_KEY: ${{ secrets.CI_GATE_APP_PRIVATE_KEY }}
+
   test:
+    needs: pick-mac
     strategy:
       fail-fast: false
       matrix:
+        # The macos-15 job can run on our own Macs. It keeps this name because
+        # merging requires a check called "test (macos-15)".
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(needs.pick-mac.outputs.runs-on) || matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
