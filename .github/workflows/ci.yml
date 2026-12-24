@@ -14,13 +14,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Without a key, pick-runner.yml must hand back the fallback labels.
+  # No runner has this name, so pick-runner.yml must hand back the fallback labels.
   pick-runner:
     uses: ./.github/workflows/pick-runner.yml
     with:
       runner-prefix: no-such-runner-
       preferred: '["no-such-label"]'
       fallback: ubuntu-slim
+    secrets:
+      CI_GATE_APP_ID: ${{ secrets.CI_GATE_APP_ID }}
+      CI_GATE_APP_PRIVATE_KEY: ${{ secrets.CI_GATE_APP_PRIVATE_KEY }}
 
   pick-runner-fallback:
     needs: pick-runner

@@ -22,16 +22,17 @@ jobs:
       preferred: '["macos", "arm64"]'
       fallback: macos-26
     secrets:
-      RUNNER_READER_CLIENT_ID: ${{ secrets.RUNNER_READER_CLIENT_ID }}
-      RUNNER_READER_PRIVATE_KEY: ${{ secrets.RUNNER_READER_PRIVATE_KEY }}
+      CI_GATE_APP_ID: ${{ secrets.CI_GATE_APP_ID }}
+      CI_GATE_APP_PRIVATE_KEY: ${{ secrets.CI_GATE_APP_PRIVATE_KEY }}
 
   build:
     needs: pick
     runs-on: ${{ fromJSON(needs.pick.outputs.runs-on) }}
 ```
 
-- The secrets belong to a GitHub App with one organization permission,
-  "Self-hosted runners: read". Without them every job uses the fallback.
+- The secrets belong to the `kindling-ci-manager` App. Without them every job
+  uses the fallback.
+- The repository needs access to the runner group of the preferred labels.
 - It works for pools that keep idle runners online. A pool that starts runners
   only when a job arrives never looks idle, so it always gets the fallback.
 - A runner can be taken between the check and the build. That build then waits

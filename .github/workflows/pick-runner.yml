@@ -18,10 +18,10 @@ on:
         required: true
         type: string
     secrets:
-      RUNNER_READER_CLIENT_ID:
-        description: Client ID of a GitHub App with only the organization permission "Self-hosted runners, read".
+      CI_GATE_APP_ID:
+        description: The kindling-ci-manager App, which can read the organization's self-hosted runners.
         required: false
-      RUNNER_READER_PRIVATE_KEY:
+      CI_GATE_APP_PRIVATE_KEY:
         required: false
     outputs:
       runs-on:
@@ -38,16 +38,17 @@ jobs:
     outputs:
       runs-on: ${{ steps.pick.outputs.runs-on }}
     env:
-      HAS_KEY: ${{ secrets.RUNNER_READER_PRIVATE_KEY != '' }}
+      HAS_KEY: ${{ secrets.CI_GATE_APP_PRIVATE_KEY != '' }}
     steps:
       - id: token
         if: env.HAS_KEY == 'true'
         continue-on-error: true
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ secrets.RUNNER_READER_CLIENT_ID }}
-          private-key: ${{ secrets.RUNNER_READER_PRIVATE_KEY }}
+          client-id: ${{ secrets.CI_GATE_APP_ID }}
+          private-key: ${{ secrets.CI_GATE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
+          # The App can do more. This token can only read runners.
           permission-organization-self-hosted-runners: read
 
       - id: pick
