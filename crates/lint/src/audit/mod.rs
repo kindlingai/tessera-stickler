@@ -6,6 +6,7 @@ mod deps;
 mod layers;
 #[cfg(test)]
 mod layers_test;
+mod reach;
 mod repeats;
 #[cfg(test)]
 mod repeats_test;
@@ -28,6 +29,7 @@ use unused::exported;
 
 pub use deps::Thin;
 pub(crate) use layers::{Allow, Facade};
+pub(crate) use reach::Reach;
 pub(crate) use repeats::Exprs;
 
 #[derive(serde::Deserialize)]
@@ -202,6 +204,7 @@ impl<'a> Pass<'a> {
                 layers::facade(self.pkgs, facade, out);
             }
             layers::placement(self.pkgs, &LIMITS.layers, LIMITS.placement_gap, out);
+            reach::check(self.pkgs, &LIMITS.reach, out);
         }
         let base = LIMITS.layers.first().map_or(&[][..], Vec::as_slice);
         let api = &LIMITS.external_api;

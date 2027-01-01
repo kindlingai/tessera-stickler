@@ -89,6 +89,8 @@ pub(crate) struct Limits {
     #[serde(default)]
     pub facade: Option<audit::Facade>,
     #[serde(default)]
+    pub reach: Vec<audit::Reach>,
+    #[serde(default)]
     pub placement_gap: usize,
     #[serde(default)]
     pub thin_edge: Option<audit::Thin>,
