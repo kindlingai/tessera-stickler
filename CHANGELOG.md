@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.42](https://github.com/kindlingai/tessera-stickler/compare/v0.4.41...v0.4.42) (2027-01-01)
+
+
+### Features
+
+* **lint:** add a reach rule for crates that may not reach another ([#104](https://github.com/kindlingai/tessera-stickler/issues/104)) ([830ceef](https://github.com/kindlingai/tessera-stickler/commit/830ceefb9c8c6eddb597dc9f2ab2ec5d525e16b0))
+
 ## [0.4.41](https://github.com/kindlingai/tessera-stickler/compare/v0.4.40...v0.4.41) (2026-12-24)
 
 
