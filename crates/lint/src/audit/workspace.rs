@@ -1,5 +1,6 @@
 //! Workspace crates and their dependencies.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
@@ -34,6 +35,8 @@ impl Kind {
 pub struct Dep {
     pub name: String,
     pub kind: Kind,
+    /// Features that turn on an optional dependency.
+    pub enabled_by: Vec<String>,
 }
 
 pub struct Pkg {
@@ -81,6 +84,8 @@ struct Package {
     manifest_path: String,
     dependencies: Vec<Dependency>,
     #[serde(default)]
+    features: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
     targets: Vec<Target>,
 }
 
@@ -94,6 +99,35 @@ struct Dependency {
     name: String,
     kind: Option<String>,
     path: Option<String>,
+    rename: Option<String>,
+    #[serde(default)]
+    optional: bool,
+}
+
+impl Package {
+    /// Features that turn on `dep`, through other features too.
+    fn enabling(&self, dep: &Dependency) -> Vec<String> {
+        if !dep.optional {
+            return Vec::new();
+        }
+        let key = dep.rename.as_ref().unwrap_or(&dep.name);
+        let names = |item: &str| {
+            item.strip_prefix("dep:") == Some(key)
+                || item.split_once('/').is_some_and(|(d, _)| d == key)
+        };
+        let mut on = BTreeSet::new();
+        loop {
+            let before = on.len();
+            for (feature, items) in &self.features {
+                if items.iter().any(|i| names(i) || on.contains(i)) {
+                    on.insert(feature.clone());
+                }
+            }
+            if on.len() == before {
+                return on.into_iter().collect();
+            }
+        }
+    }
 }
 
 fn kind(name: Option<&str>) -> Kind {
@@ -126,6 +160,7 @@ pub fn parse(root: &Path, json: &[u8]) -> Result<Vec<Pkg>, String> {
             .map(|d| Dep {
                 name: d.name.clone(),
                 kind: kind(d.kind.as_deref()),
+                enabled_by: p.enabling(d),
             })
             .collect();
         let has = |want: &str| p.targets.iter().any(|t| t.kind.iter().any(|k| k == want));

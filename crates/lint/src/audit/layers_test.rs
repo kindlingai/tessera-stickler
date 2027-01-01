@@ -8,6 +8,7 @@ fn pkg(name: &str, dir: &str, deps: &[(&str, Kind)]) -> Pkg {
     let dep = |(n, kind): &(&str, Kind)| Dep {
         name: (*n).into(),
         kind: *kind,
+        enabled_by: Vec::new(),
     };
     Pkg {
         name: name.into(),
