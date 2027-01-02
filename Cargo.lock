@@ -644,6 +644,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
+name = "flatbuffers"
+version = "26.12.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b0b29c95a6f9bbe80ede8bc6954f7d58185a9efa2b6de5d37f5fc4234c52a60"
+dependencies = [
+ "bitflags 2.13.2",
+ "rustc_version",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1303,6 +1313,15 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "open-npu-tinyc"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aac33c06ae61cd83690efa9b539223320a0301312ec576436dc8f68d208a8194"
+dependencies = [
+ "flatbuffers",
+]
 
 [[package]]
 name = "paste"
@@ -2102,17 +2121,97 @@ checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
 [[package]]
 name = "tessera-attention"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-ax8860"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "open-npu-tinyc",
+ "tessera-gpukit",
+ "tessera-mem",
+]
+
+[[package]]
+name = "tessera-ax8860-attention"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-ax8860-axk",
+ "tessera-graph",
+ "tessera-kernels",
+ "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-ax8860-axk"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "open-npu-tinyc",
  "tessera-graph",
  "tessera-lower",
 ]
 
 [[package]]
+name = "tessera-ax8860-delta"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-ax8860-axk",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-ax8860-experts"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-ax8860-axk",
+ "tessera-graph",
+ "tessera-kernels",
+ "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-ax8860-linear"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "open-npu-tinyc",
+ "tessera-ax8860",
+ "tessera-ax8860-axk",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-ax8860-rows"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-ax8860-axk",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
 name = "tessera-bundle"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "rmp-serde",
  "serde",
@@ -2132,7 +2231,7 @@ dependencies = [
 [[package]]
 name = "tessera-bundle-core"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -2149,7 +2248,7 @@ dependencies = [
 [[package]]
 name = "tessera-bundle-dense"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -2165,7 +2264,7 @@ dependencies = [
 [[package]]
 name = "tessera-bundle-draft"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde_json",
  "tessera-bundle-core",
@@ -2179,7 +2278,7 @@ dependencies = [
 [[package]]
 name = "tessera-bundle-moe"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -2194,7 +2293,7 @@ dependencies = [
 [[package]]
 name = "tessera-chat"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "fancy-regex",
  "jiff",
@@ -2208,7 +2307,7 @@ dependencies = [
 [[package]]
 name = "tessera-chat-formats"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "minijinja",
  "serde",
@@ -2219,7 +2318,7 @@ dependencies = [
 [[package]]
 name = "tessera-chat-kimi"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "minijinja",
  "serde_json",
@@ -2229,7 +2328,7 @@ dependencies = [
 [[package]]
 name = "tessera-checkpoint"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -2245,7 +2344,7 @@ dependencies = [
 [[package]]
 name = "tessera-codec"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "image",
  "serde",
@@ -2256,7 +2355,7 @@ dependencies = [
 [[package]]
 name = "tessera-codec-ds41"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-mem",
@@ -2265,7 +2364,7 @@ dependencies = [
 [[package]]
 name = "tessera-codec-glm53"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-mem",
@@ -2274,7 +2373,7 @@ dependencies = [
 [[package]]
 name = "tessera-codec-hy4"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-mem",
@@ -2283,7 +2382,16 @@ dependencies = [
 [[package]]
 name = "tessera-codec-inkling2"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-codec",
+ "tessera-mem",
+]
+
+[[package]]
+name = "tessera-codec-mistral5"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-mem",
@@ -2292,7 +2400,7 @@ dependencies = [
 [[package]]
 name = "tessera-codec-nemotron-parse"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-mem",
@@ -2301,7 +2409,7 @@ dependencies = [
 [[package]]
 name = "tessera-codec-nemotron-transcribe"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-mem",
@@ -2312,7 +2420,7 @@ dependencies = [
 [[package]]
 name = "tessera-codec-qwen3-asr"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-mem",
@@ -2322,7 +2430,7 @@ dependencies = [
 [[package]]
 name = "tessera-codec-qwen35"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-mem",
@@ -2331,11 +2439,12 @@ dependencies = [
 [[package]]
 name = "tessera-codegen"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
  "tessera-kernel-macro",
  "tessera-mem",
+ "tessera-platform",
  "tessera-registry",
  "tessera-work",
 ]
@@ -2343,7 +2452,7 @@ dependencies = [
 [[package]]
 name = "tessera-composites"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
  "tessera-lower",
@@ -2353,39 +2462,64 @@ dependencies = [
 [[package]]
 name = "tessera-cpu"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
  "tessera-graph",
  "tessera-linear",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-attention"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
- "tessera-attention",
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-cuda-conv"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-device",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-delta"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-cuda-delta-hh"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-cuda-delta",
+ "tessera-device",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-dflash"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-composites",
  "tessera-device",
@@ -2397,10 +2531,36 @@ dependencies = [
 [[package]]
 name = "tessera-cuda-ds41"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-composites",
+ "tessera-cuda-attention",
+ "tessera-cuda-ds41-index",
+ "tessera-cuda-ds41-route",
+ "tessera-cuda-linear",
+ "tessera-device",
+ "tessera-graph",
+ "tessera-lower",
+]
+
+[[package]]
+name = "tessera-cuda-ds41-index"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-cuda-attention",
- "tessera-cuda-linear",
+ "tessera-device",
+ "tessera-graph",
+ "tessera-lower",
+]
+
+[[package]]
+name = "tessera-cuda-ds41-route"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-composites",
+ "tessera-cuda-attention",
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
@@ -2409,32 +2569,32 @@ dependencies = [
 [[package]]
 name = "tessera-cuda-fitq"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
  "tessera-mem",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-gqa256"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-cuda-attention",
- "tessera-cuda-linear",
  "tessera-cuda-rocm-trellis",
  "tessera-device",
  "tessera-graph",
- "tessera-linear",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-head"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-cuda-linear",
  "tessera-device",
@@ -2445,12 +2605,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "tessera-cuda-indexer"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-attention",
+ "tessera-cuda-attention",
+ "tessera-device",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
 name = "tessera-cuda-int8"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-cuda-kernels",
- "tessera-cuda-linear",
  "tessera-device",
  "tessera-graph",
  "tessera-linear",
@@ -2460,27 +2632,43 @@ dependencies = [
 [[package]]
 name = "tessera-cuda-kernels"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-composites",
  "tessera-cuda-mhc",
+ "tessera-cuda-smlp",
  "tessera-device",
  "tessera-fused",
  "tessera-graph",
  "tessera-kernels",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-linear"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-composites",
  "tessera-cuda-kernels",
  "tessera-device",
+ "tessera-device-linear",
  "tessera-graph",
  "tessera-kernel-registry",
+ "tessera-linear",
+ "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-cuda-matmul"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-cuda-linear",
+ "tessera-device",
+ "tessera-graph",
  "tessera-linear",
  "tessera-lower",
 ]
@@ -2488,67 +2676,82 @@ dependencies = [
 [[package]]
 name = "tessera-cuda-mhc"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-composites",
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-cuda-mx4"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-cuda-linear",
+ "tessera-device",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-relu2"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
- "tessera-cuda-int8",
  "tessera-cuda-linear",
- "tessera-cuda-rocm-trellis",
- "tessera-cuda-trellis-a8",
- "tessera-cuda-trellis-moe",
+ "tessera-cuda-mx4",
  "tessera-device",
+ "tessera-device-linear",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-rocm-attention"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-rocm-bf16"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-composites",
  "tessera-device",
  "tessera-device-linear",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-rocm-qsa"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-attention",
  "tessera-cuda-attention",
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-rocm-trellis"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-cuda-trellis-a8",
  "tessera-device",
@@ -2556,12 +2759,24 @@ dependencies = [
  "tessera-linear",
  "tessera-lower",
  "tessera-mem",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-cuda-smlp"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-composites",
+ "tessera-device",
+ "tessera-graph",
+ "tessera-lower",
 ]
 
 [[package]]
 name = "tessera-cuda-stacked-trellis"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-cuda-rocm-trellis",
  "tessera-device",
@@ -2569,12 +2784,13 @@ dependencies = [
  "tessera-linear",
  "tessera-lower",
  "tessera-mem",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-cuda-trellis-a8"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-graph",
@@ -2585,75 +2801,95 @@ dependencies = [
 [[package]]
 name = "tessera-cuda-trellis-moe"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
+ "tessera-cuda-mx4",
  "tessera-cuda-rocm-trellis",
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-cuda-trellis-relu2"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-cuda-rocm-trellis",
+ "tessera-cuda-trellis-a8",
+ "tessera-cuda-trellis-moe",
+ "tessera-device",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-device"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
- "tessera-engine-comm",
- "tessera-gpukit",
  "tessera-graph",
  "tessera-lower",
  "tessera-mem",
+ "tessera-sites",
  "thiserror",
 ]
 
 [[package]]
 name = "tessera-device-grid"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-engine-comm",
  "tessera-gpukit",
+ "tessera-hostmem",
  "tessera-lower",
  "tessera-mem",
  "tessera-p2p-ce",
  "tessera-registry",
+ "tessera-resident",
  "tessera-run",
 ]
 
 [[package]]
 name = "tessera-device-linear"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-graph",
  "tessera-linear",
  "tessera-lower",
  "tessera-mem",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-dl"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 
 [[package]]
 name = "tessera-engine"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codec",
  "tessera-codec-ds41",
  "tessera-codec-glm53",
  "tessera-codec-hy4",
  "tessera-codec-inkling2",
+ "tessera-codec-mistral5",
  "tessera-codec-nemotron-parse",
  "tessera-codec-nemotron-transcribe",
  "tessera-codec-qwen3-asr",
  "tessera-codec-qwen35",
  "tessera-device",
  "tessera-device-grid",
+ "tessera-engine-batch",
  "tessera-engine-comm",
  "tessera-engine-forward",
  "tessera-engine-hooks",
@@ -2671,6 +2907,7 @@ dependencies = [
  "tessera-run",
  "tessera-run-device",
  "tessera-speculate",
+ "tessera-speculate-flash",
  "tessera-testkit",
  "tessera-trace",
  "tessera-turns",
@@ -2678,22 +2915,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "tessera-engine-batch"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-engine-forward",
+ "tessera-engine-hooks",
+ "tessera-engine-settings",
+ "tessera-kv",
+ "tessera-lower",
+ "tessera-run",
+]
+
+[[package]]
 name = "tessera-engine-comm"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-dl",
- "tessera-kv",
+ "tessera-hostmem",
+ "tessera-ibv",
  "tessera-mem",
- "thiserror",
 ]
 
 [[package]]
 name = "tessera-engine-forward"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
+ "tessera-engine-comm",
  "tessera-engine-hooks",
  "tessera-engine-settings",
  "tessera-graph",
@@ -2706,7 +2957,7 @@ dependencies = [
 [[package]]
 name = "tessera-engine-hooks"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "sha2",
@@ -2717,8 +2968,9 @@ dependencies = [
  "tessera-interp",
  "tessera-kv",
  "tessera-lower",
- "tessera-mem",
+ "tessera-ple",
  "tessera-run",
+ "tessera-run-rank",
  "tessera-trace",
  "thiserror",
 ]
@@ -2726,16 +2978,17 @@ dependencies = [
 [[package]]
 name = "tessera-engine-settings"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-mem",
+ "tessera-platform",
  "tessera-registry",
 ]
 
 [[package]]
 name = "tessera-exlr8"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -2750,7 +3003,7 @@ dependencies = [
 [[package]]
 name = "tessera-fitq"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -2762,7 +3015,7 @@ dependencies = [
 [[package]]
 name = "tessera-frontend-registry"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-engine",
 ]
@@ -2770,7 +3023,7 @@ dependencies = [
 [[package]]
 name = "tessera-frontend-settings"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "envy",
  "serde",
@@ -2780,7 +3033,7 @@ dependencies = [
 [[package]]
 name = "tessera-fused"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
  "tessera-composites",
@@ -2792,7 +3045,7 @@ dependencies = [
 [[package]]
 name = "tessera-gpukit"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "libc",
  "objc2",
@@ -2800,8 +3053,6 @@ dependencies = [
  "objc2-metal",
  "serde_json",
  "tessera-dl",
- "tessera-engine-settings",
- "tessera-mem",
  "tessera-platform",
  "tessera-registry",
  "thiserror",
@@ -2810,7 +3061,7 @@ dependencies = [
 [[package]]
 name = "tessera-graph"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "derive_more",
  "serde",
@@ -2821,7 +3072,7 @@ dependencies = [
 [[package]]
 name = "tessera-graph-passes"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
 ]
@@ -2829,7 +3080,7 @@ dependencies = [
 [[package]]
 name = "tessera-guest"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -2838,7 +3089,7 @@ dependencies = [
 [[package]]
 name = "tessera-hca"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
  "tessera-graph",
@@ -2848,16 +3099,24 @@ dependencies = [
 [[package]]
 name = "tessera-host"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
  "tessera-graph",
 ]
 
 [[package]]
+name = "tessera-hostmem"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "tessera-http"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "httparse",
  "libc",
@@ -2871,9 +3130,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tessera-ibv"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+
+[[package]]
 name = "tessera-intel-attention"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-attention",
  "tessera-graph",
@@ -2883,30 +3147,44 @@ dependencies = [
 [[package]]
 name = "tessera-intel-linear"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-attention",
  "tessera-device",
  "tessera-graph",
  "tessera-linear",
  "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-intel-relu2"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-device",
+ "tessera-graph",
+ "tessera-linear",
+ "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-intel-trellis"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
  "tessera-mem",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-interp"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
  "tessera-mem",
@@ -2916,7 +3194,7 @@ dependencies = [
 [[package]]
 name = "tessera-jit"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -2931,7 +3209,7 @@ dependencies = [
 [[package]]
 name = "tessera-kernel-macro"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2941,7 +3219,7 @@ dependencies = [
 [[package]]
 name = "tessera-kernel-registry"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "tessera-graph",
@@ -2955,27 +3233,33 @@ dependencies = [
 [[package]]
 name = "tessera-kernels"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
  "tessera-graph",
  "tessera-lower",
  "tessera-rows",
+ "tessera-sites",
  "tessera-views",
 ]
 
 [[package]]
 name = "tessera-kv"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "tessera-ibv",
+ "tessera-mem",
  "thiserror",
 ]
 
 [[package]]
 name = "tessera-linear"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
  "tessera-device",
@@ -2983,12 +3267,13 @@ dependencies = [
  "tessera-kernels",
  "tessera-lower",
  "tessera-mem",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-loopguard"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
 ]
@@ -2996,7 +3281,7 @@ dependencies = [
 [[package]]
 name = "tessera-lower"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "derive_more",
  "serde",
@@ -3018,9 +3303,8 @@ dependencies = [
 [[package]]
 name = "tessera-mem"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
- "serde",
  "tessera-graph",
  "tessera-registry",
  "thiserror",
@@ -3029,18 +3313,19 @@ dependencies = [
 [[package]]
 name = "tessera-metal-attention"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-attention",
  "tessera-graph",
  "tessera-lower",
  "tessera-metal-attention-tx",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-metal-attention-tx"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-attention",
  "tessera-lower",
@@ -3049,60 +3334,125 @@ dependencies = [
 [[package]]
 name = "tessera-metal-delta"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-attention",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-metal-ds41"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-composites",
+ "tessera-graph",
+ "tessera-hca",
+ "tessera-lower",
+]
+
+[[package]]
+name = "tessera-metal-flash"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-attention",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-metal-attention",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-metal-kernels"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-composites",
  "tessera-graph",
  "tessera-kernels",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-metal-linear"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
  "tessera-linear",
  "tessera-lower",
  "tessera-metal-trellis",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-metal-linear-tx"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-graph",
+ "tessera-linear",
+ "tessera-lower",
+ "tessera-metal-linear",
+ "tessera-metal-trellis",
+ "tessera-sites",
+]
+
+[[package]]
+name = "tessera-metal-mhc"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-composites",
+ "tessera-graph",
+ "tessera-kernels",
+ "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-metal-trellis"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
  "tessera-linear",
  "tessera-lower",
  "tessera-mem",
  "tessera-metal-trellis-a8",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-metal-trellis-a8"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
  "tessera-lower",
 ]
 
 [[package]]
+name = "tessera-metal-trellis-pg"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-graph",
+ "tessera-linear",
+ "tessera-lower",
+ "tessera-mem",
+ "tessera-metal-trellis",
+ "tessera-sites",
+]
+
+[[package]]
 name = "tessera-models"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-models-core",
  "tessera-models-dense",
@@ -3116,7 +3466,7 @@ dependencies = [
 [[package]]
 name = "tessera-models-core"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -3129,7 +3479,7 @@ dependencies = [
 [[package]]
 name = "tessera-models-dense"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -3140,7 +3490,7 @@ dependencies = [
 [[package]]
 name = "tessera-models-diffusion"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -3151,7 +3501,7 @@ dependencies = [
 [[package]]
 name = "tessera-models-ds41"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
  "tessera-models-core",
@@ -3162,10 +3512,19 @@ dependencies = [
 [[package]]
 name = "tessera-models-encoders"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde_json",
  "tessera-graph",
+ "tessera-models-core",
+ "tessera-trace",
+]
+
+[[package]]
+name = "tessera-models-mistral5"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
  "tessera-models-core",
  "tessera-trace",
 ]
@@ -3173,19 +3532,20 @@ dependencies = [
 [[package]]
 name = "tessera-models-moe"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde_json",
  "tessera-graph",
  "tessera-graph-passes",
  "tessera-models-core",
+ "tessera-models-mistral5",
  "tessera-trace",
 ]
 
 [[package]]
 name = "tessera-overlay"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde_json",
  "tessera-checkpoint",
@@ -3197,19 +3557,20 @@ dependencies = [
 [[package]]
 name = "tessera-p2p-ce"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-gpukit",
  "tessera-lower",
  "tessera-mem",
+ "tessera-resident",
  "tessera-run",
 ]
 
 [[package]]
 name = "tessera-pagecache"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-engine",
  "tessera-frontend-settings",
@@ -3218,7 +3579,7 @@ dependencies = [
 [[package]]
 name = "tessera-platform"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "include_dir",
  "libc",
@@ -3227,9 +3588,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tessera-ple"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "serde",
+ "tessera-graph",
+ "tessera-kv",
+ "tessera-mem",
+]
+
+[[package]]
 name = "tessera-profile"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "libc",
  "serde",
@@ -3243,16 +3615,27 @@ dependencies = [
 [[package]]
 name = "tessera-registry"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "scattered-collect",
  "thiserror",
 ]
 
 [[package]]
+name = "tessera-resident"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-device",
+ "tessera-engine-comm",
+ "tessera-gpukit",
+ "thiserror",
+]
+
+[[package]]
 name = "tessera-rocm-dflash"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-composites",
  "tessera-device",
@@ -3263,33 +3646,36 @@ dependencies = [
 [[package]]
 name = "tessera-rocm-kernels"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-graph",
  "tessera-kernel-registry",
  "tessera-kernels",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-rocm-linear"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-device-linear",
+ "tessera-gpukit",
  "tessera-graph",
  "tessera-linear",
  "tessera-lower",
  "tessera-mem",
  "tessera-registry",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-rows"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
  "tessera-graph",
@@ -3299,21 +3685,33 @@ dependencies = [
 [[package]]
 name = "tessera-rules"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-attention",
+ "tessera-ax8860-attention",
+ "tessera-ax8860-delta",
+ "tessera-ax8860-experts",
+ "tessera-ax8860-linear",
+ "tessera-ax8860-rows",
  "tessera-cpu",
  "tessera-cuda-attention",
+ "tessera-cuda-conv",
  "tessera-cuda-delta",
+ "tessera-cuda-delta-hh",
  "tessera-cuda-dflash",
  "tessera-cuda-ds41",
+ "tessera-cuda-ds41-index",
+ "tessera-cuda-ds41-route",
  "tessera-cuda-fitq",
  "tessera-cuda-gqa256",
  "tessera-cuda-head",
+ "tessera-cuda-indexer",
  "tessera-cuda-int8",
  "tessera-cuda-kernels",
  "tessera-cuda-linear",
+ "tessera-cuda-matmul",
  "tessera-cuda-mhc",
+ "tessera-cuda-mx4",
  "tessera-cuda-relu2",
  "tessera-cuda-rocm-attention",
  "tessera-cuda-rocm-bf16",
@@ -3321,6 +3719,7 @@ dependencies = [
  "tessera-cuda-rocm-trellis",
  "tessera-cuda-stacked-trellis",
  "tessera-cuda-trellis-moe",
+ "tessera-cuda-trellis-relu2",
  "tessera-device",
  "tessera-device-linear",
  "tessera-fused",
@@ -3328,18 +3727,25 @@ dependencies = [
  "tessera-hca",
  "tessera-intel-attention",
  "tessera-intel-linear",
+ "tessera-intel-relu2",
  "tessera-intel-trellis",
  "tessera-kernels",
  "tessera-linear",
  "tessera-lower",
  "tessera-metal-attention",
  "tessera-metal-delta",
+ "tessera-metal-ds41",
+ "tessera-metal-flash",
  "tessera-metal-kernels",
  "tessera-metal-linear",
+ "tessera-metal-linear-tx",
+ "tessera-metal-mhc",
  "tessera-metal-trellis",
+ "tessera-metal-trellis-pg",
  "tessera-rocm-dflash",
  "tessera-rocm-kernels",
  "tessera-rocm-linear",
+ "tessera-sites",
  "tessera-tree-attn",
  "tessera-tree-kda",
 ]
@@ -3347,14 +3753,13 @@ dependencies = [
 [[package]]
 name = "tessera-run"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
- "tessera-engine-comm",
  "tessera-engine-settings",
  "tessera-gpukit",
  "tessera-graph",
+ "tessera-hostmem",
  "tessera-jit",
- "tessera-kv",
  "tessera-lower",
  "tessera-mem",
  "tessera-profile",
@@ -3366,12 +3771,11 @@ dependencies = [
 [[package]]
 name = "tessera-run-device"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-engine-settings",
  "tessera-gpukit",
  "tessera-graph",
- "tessera-kv",
  "tessera-lower",
  "tessera-mem",
  "tessera-registry",
@@ -3380,9 +3784,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "tessera-run-rank"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-engine-comm",
+ "tessera-engine-settings",
+ "tessera-gpukit",
+ "tessera-graph",
+ "tessera-lower",
+ "tessera-mem",
+ "tessera-run",
+]
+
+[[package]]
 name = "tessera-sim"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "tessera-graph",
@@ -3390,9 +3808,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tessera-sites"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-graph",
+ "tessera-lower",
+]
+
+[[package]]
 name = "tessera-speculate"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-engine-hooks",
  "tessera-engine-settings",
@@ -3408,7 +3835,7 @@ dependencies = [
 [[package]]
 name = "tessera-speculate-core"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "tessera-engine-comm",
@@ -3424,24 +3851,41 @@ dependencies = [
 [[package]]
 name = "tessera-speculate-draft"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-engine-comm",
  "tessera-engine-hooks",
+ "tessera-engine-settings",
  "tessera-graph",
  "tessera-interp",
  "tessera-kv",
  "tessera-lower",
  "tessera-models",
  "tessera-run",
+ "tessera-run-rank",
  "tessera-speculate-core",
+ "tessera-speculate-tree",
+]
+
+[[package]]
+name = "tessera-speculate-flash"
+version = "0.1.0"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
+dependencies = [
+ "tessera-engine-hooks",
+ "tessera-engine-settings",
+ "tessera-kv",
+ "tessera-lower",
+ "tessera-speculate",
+ "tessera-speculate-core",
+ "tessera-speculate-draft",
  "tessera-speculate-tree",
 ]
 
 [[package]]
 name = "tessera-speculate-tree"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-engine-hooks",
  "thiserror",
@@ -3450,7 +3894,7 @@ dependencies = [
 [[package]]
 name = "tessera-steps"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "derive_more",
  "tessera-codegen",
@@ -3463,7 +3907,7 @@ dependencies = [
 [[package]]
 name = "tessera-task-derive"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3473,7 +3917,7 @@ dependencies = [
 [[package]]
 name = "tessera-tasks"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -3490,9 +3934,10 @@ dependencies = [
 [[package]]
 name = "tessera-testkit"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
+ "serde_json",
  "tessera-graph",
  "tessera-mem",
  "tessera-trace",
@@ -3501,7 +3946,7 @@ dependencies = [
 [[package]]
 name = "tessera-tokenize"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex",
@@ -3514,7 +3959,7 @@ dependencies = [
 [[package]]
 name = "tessera-trace"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-graph",
  "tessera-trace-derive",
@@ -3523,7 +3968,7 @@ dependencies = [
 [[package]]
 name = "tessera-trace-derive"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3533,18 +3978,19 @@ dependencies = [
 [[package]]
 name = "tessera-tree-attn"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-attention",
  "tessera-device",
  "tessera-graph",
  "tessera-lower",
+ "tessera-sites",
 ]
 
 [[package]]
 name = "tessera-tree-kda"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-device",
  "tessera-graph",
@@ -3554,12 +4000,12 @@ dependencies = [
 [[package]]
 name = "tessera-turns"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 
 [[package]]
 name = "tessera-views"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "tessera-codegen",
  "tessera-graph",
@@ -3569,7 +4015,7 @@ dependencies = [
 [[package]]
 name = "tessera-wasm"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 dependencies = [
  "serde",
  "serde_json",
@@ -3577,6 +4023,7 @@ dependencies = [
  "tessera-graph",
  "tessera-guest",
  "tessera-lower",
+ "tessera-sites",
  "thiserror",
  "wasmi",
 ]
@@ -3584,7 +4031,7 @@ dependencies = [
 [[package]]
 name = "tessera-work"
 version = "0.1.0"
-source = "git+https://github.com/kindlingai/tessera?rev=5268c982493c65a84a8e3fbdb8e5c9229fb323b6#5268c982493c65a84a8e3fbdb8e5c9229fb323b6"
+source = "git+https://github.com/kindlingai/tessera?rev=fe3d8e27b258e6807de8423683a205988b035024#fe3d8e27b258e6807de8423683a205988b035024"
 
 [[package]]
 name = "thiserror"
